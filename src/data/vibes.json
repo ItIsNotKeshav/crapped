@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "vibes": [
+    {
+      "id": "chaotic",
+      "label": "Chaotic",
+      "emoji": "🌪️",
+      "description": "Plans change mid-sentence and somehow it always works out.",
+      "examples": [
+        "WAIT WHAT just happened I left for 5 minutes",
+        "ok change of plans we're going to goa tonight who's in",
+        "i accidentally locked myself out AND set the toaster on fire lmaooo",
+        "someone explain why there's a goat in the society parking right now",
+        "guys i booked the wrong flight but it's fine we improvise",
+        "brb my cat just knocked everything off the table again",
+        "400 unread messages and i'm scared to scroll up",
+        "bhai kya chal raha hai yaha, 300 messages kab aa gaye",
+        "abhi plan bana, abhi nikal rahe hain, koi sawal mat puchho",
+        "mera phone gira, chai giri, aur bus bhi nikal gayi lol",
+        "arre ruk ruk ruk sab galat ho gaya",
+        "kal ka plan cancel, aaj raat 2 baje maggi party, location baad mein bataunga",
+        "yaar maine galti se boss ko meme bhej diya",
+        "sab log ek saath bol rahe ho kuch samajh nahi aa raha",
+        "भाई ये ग्रुप में क्या बवाल चल रहा है",
+        "अभी अभी सब कुछ उल्टा पुल्टा हो गया यार",
+        "प्लान बदल गया, सब लोग अभी के अभी निकलो"
+      ],
+      "keywords": [
+        "wtf", "what just happened", "wait what", "bhai kya", "kya hua", "kya ho raha", "omg", "help", "brb",
+        "change of plans", "plan change", "plan cancel", "abhi nikal", "abhi ke abhi", "random", "suddenly",
+        "accidentally", "galti se", "oops", "chaos", "bawaal", "bawal", "gadbad", "sab galat", "ruk", "rukk",
+        "arre", "arrey", "areyy", "crazy", "mess", "who's in", "kaun aa raha", "jaldi", "unread", "improvise"
+      ],
+      "emojis": ["🌪️", "🤯", "😵‍💫", "🏃", "🙀", "‼️", "😱", "🫨", "💥", "🔥"]
+    },
+    {
+      "id": "wholesome",
+      "label": "Wholesome",
+      "emoji": "🥹",
+      "description": "The group's emotional support human. Remembers every birthday.",
+      "examples": [
+        "so proud of you, you totally deserve this",
+        "happy birthday to the kindest human in this group, love you all",
+        "reached home safe? text me when you do",
+        "thank you guys for being there this year, genuinely means a lot",
+        "you've got this, we're all rooting for you",
+        "miss you idiots, let's catch up soon",
+        "drink some water and get some rest okay, take care",
+        "bhai bahut proud hoon tere pe, party pakki",
+        "ghar pahunch ke message kar dena please",
+        "tum log na hote toh yeh saal nikalna mushkil tha",
+        "maa ne tum sab ke liye laddoo bheje hain, kal le jaana",
+        "khana kha liya? time pe kha liya kar yaar",
+        "all the best kal ke liye, tu kar lega pakka",
+        "तुम सब का बहुत बहुत धन्यवाद, तुम लोग सबसे अच्छे हो",
+        "जन्मदिन की बहुत बहुत शुभकामनाएं, हमेशा खुश रहो",
+        "अपना ध्यान रखना और समय पर खाना खा लेना"
+      ],
+      "keywords": [
+        "proud", "proud of you", "love you", "love u", "love you all", "miss you", "miss u", "take care", "tc",
+        "reached home", "ghar pahunch", "pahunch gaya", "pahunch gayi", "khana khaya", "khana kha liya",
+        "thank you", "thanks", "thanku", "dhanyavaad", "shukriya", "happy birthday", "hbd", "congrats",
+        "congratulations", "badhai", "all the best", "best of luck", "you got this", "rooting for you", "hugs",
+        "grateful", "blessed", "khush raho", "drink water", "dhyan rakhna", "apna khayal"
+      ],
+      "emojis": ["🥹", "🥰", "🤗", "❤️", "🫶", "😊", "🌸", "🙏", "💕", "✨"]
+    },
+    {
+      "id": "dry",
+      "label": "Dry",
+      "emoji": "🌵",
+      "description": "Replies in one word and means it.",
+      "examples": [
+        "ok",
+        "k",
+        "cool",
+        "fine",
+        "sure, whatever",
+        "noted",
+        "nice i guess",
+        "hmm",
+        "haan",
+        "thik hai",
+        "acha",
+        "chal theek",
+        "ho gaya",
+        "dekhte hain",
+        "हम्म",
+        "ठीक है",
+        "अच्छा"
+      ],
+      "keywords": [
+        "ok", "k", "kk", "okay", "okie", "ohk", "hmm", "hm", "hmmm", "mhm", "cool", "fine", "sure", "noted",
+        "whatever", "nice", "acha", "accha", "achha", "haan", "ha", "thik hai", "theek hai", "thik", "ho gaya",
+        "dekhte hain", "dekhenge", "chal theek", "yep", "yup", "nope", "idk", "same", "seen"
+      ],
+      "emojis": ["👍", "🙂", "😐", "👌", "🆗", "😶", "🫡"]
+    },
+    {
+      "id": "dramatic",
+      "label": "Dramatic",
+      "emoji": "🎭",
+      "description": "Every minor inconvenience is a three-act tragedy.",
+      "examples": [
+        "I can't believe you would do this to me, after EVERYTHING",
+        "this is the worst day of my entire life, no exaggeration",
+        "nobody in this group cares about me and i've accepted it",
+        "i am literally dying, this is the end of me",
+        "you all left me on read, now i know who my real friends are",
+        "my life is a movie and this is the interval twist",
+        "i'm never talking to any of you again. goodbye forever.",
+        "bas ho gaya, main yeh group chhod raha hoon",
+        "tumne mujhe dhokha diya, kabhi maaf nahi karunga",
+        "meri zindagi barbaad ho gayi yaar, sab khatam",
+        "kisi ko meri padi hi nahi hai, theek hai, main akela hi theek hoon",
+        "itna bada insult? main toh rone wala hoon",
+        "aaj ke baad dosti khatam, seriously",
+        "तुम लोगों ने मेरा दिल तोड़ दिया",
+        "मेरी तो किस्मत ही खराब है, सब कुछ खत्म हो गया",
+        "अब मैं किसी से बात नहीं करूँगा, बस बहुत हुआ"
+      ],
+      "keywords": [
+        "can't believe", "cant believe", "worst day", "literally dying", "i'm done", "im done", "never again",
+        "goodbye forever", "betrayed", "betrayal", "dhokha", "barbaad", "khatam", "sab khatam", "dil toot",
+        "dil tod", "rona", "rone wala", "ro raha", "ro rahi", "nobody cares", "kisi ko padi nahi", "group chhod",
+        "leaving this group", "real friends", "insult", "zindagi", "kismat", "kismat kharab", "how dare",
+        "unbelievable", "tragedy", "the end", "bas ho gaya", "bas bahut hua", "after everything"
+      ],
+      "emojis": ["🎭", "😭", "💔", "😤", "🙄", "😩", "😢", "😒", "🥀"]
+    },
+    {
+      "id": "flirty",
+      "label": "Flirty",
+      "emoji": "😉",
+      "description": "Compliments with intent. Has a wink for every occasion.",
+      "examples": [
+        "you looked really cute in that pic ngl",
+        "is it hot in here or is it just your dp",
+        "save me the seat next to you tomorrow",
+        "can't stop thinking about last night's call",
+        "you free this weekend? asking for me",
+        "stop being this attractive, it's distracting",
+        "good night handsome, dream of me",
+        "aaj toh kamaal lag rahi ho, dp roz change kiya karo",
+        "tumhari smile dekh ke din ban gaya",
+        "coffee pe chalein? sirf hum dono",
+        "itna cute mat bano yaar, dil pe lagta hai",
+        "tera voice note teen baar sun liya, judge mat karna",
+        "kal milte hain na? miss kar raha hoon",
+        "तुम्हारी मुस्कान बहुत प्यारी है",
+        "आज तुम बहुत सुंदर लग रही हो",
+        "तुम्हारी याद आ रही है, कब मिल रहे हो"
+      ],
+      "keywords": [
+        "cute", "hot", "handsome", "beautiful", "pretty", "gorgeous", "sexy", "babe", "baby", "jaan", "jaanu",
+        "darling", "sweetheart", "crush", "date", "coffee date", "dinner date", "miss kar raha", "miss kar rahi",
+        "dp", "smile", "wink", "kiss", "pyaar", "ishq", "mohabbat", "kamaal lag", "sundar", "khoobsurat",
+        "attractive", "dream of me", "sirf hum dono", "flirt", "single"
+      ],
+      "emojis": ["😉", "😘", "😍", "😏", "💋", "🌹", "😻", "🥵", "💘", "😚"]
+    },
+    {
+      "id": "unhinged",
+      "label": "Unhinged",
+      "emoji": "🤡",
+      "description": "Thoughts nobody asked for, delivered at 3am with full confidence.",
+      "examples": [
+        "what if we're all just npcs in a pigeon's dream",
+        "i would fight a goose for no reason honestly",
+        "just ate cereal with chai instead of milk, i fear nothing",
+        "my therapist would quit on the spot if she read this chat",
+        "i licked a 9 volt battery just to feel something",
+        "3am thought: fish don't know they're wet",
+        "normalize screaming into the void at brunch",
+        "bhai mujhe lagta hai mere ghar ka pankha mujhe judge karta hai",
+        "kal raat sapne mein maine shaktimaan ko udhaar diya aur usne wapas nahi kiya",
+        "agar dinosaur zinda hote toh kya woh bhi family group pe good morning bhejte",
+        "mere andar ka shaitan bol raha hai office jaake table pe naach",
+        "aaj maggi mein ice cream daal ke khayi, bhagwan maaf kare",
+        "main kabootar ban gaya toh sabse pehle tere bike pe hamla karunga",
+        "मुझे लगता है मेरा फ्रिज मुझसे बात करता है",
+        "रात के तीन बजे सोच रहा था कि मच्छरों का भी कोई व्हाट्सएप ग्रुप होता होगा",
+        "आज मैंने दीवार से बहस की और मैं हार गया"
+      ],
+      "keywords": [
+        "what if", "intrusive thought", "intrusive thoughts", "3am thought", "i fear nothing", "feral", "goblin",
+        "unhinged", "cursed", "demon", "shaitan", "bhoot", "void", "screaming", "sapne mein", "kabootar", "pigeon",
+        "goose", "dinosaur", "aliens", "conspiracy", "simulation", "licked", "fight me", "therapist",
+        "dimaag kharab", "pagalpan", "ajeeb", "ajib", "matrix", "no regrets", "bhagwan maaf kare", "fridge",
+        "to feel something"
+      ],
+      "emojis": ["🤡", "💀", "🐐", "👹", "🫠", "🗿", "🐸", "👁️", "🦆", "🌚"]
+    },
+    {
+      "id": "nerdy",
+      "label": "Nerdy",
+      "emoji": "🤓",
+      "description": "Will 'well actually' you, with sources attached.",
+      "examples": [
+        "actually the time complexity of that is O(n log n), not O(n)",
+        "did anyone watch the rocket launch, the booster landing was insane",
+        "fun fact: octopuses have three hearts and blue blood",
+        "my code compiled on the first try, something is definitely wrong",
+        "the new gpu benchmarks are out and the performance per watt is wild",
+        "just finished a 40 page paper on quantum computing, it was beautiful",
+        "technically a tomato is a fruit and botanically a banana is a berry",
+        "bhai python mein yeh list comprehension se ho jayega, loop ki zaroorat nahi",
+        "kal raat poori documentary dekhi black holes pe, dimaag hil gaya",
+        "yaar mera server phir se crash ho gaya, logs check kar raha hoon",
+        "tune Interstellar ka science samjha? time dilation wala part?",
+        "exam ke liye organic chemistry ke reactions yaad kar raha hoon",
+        "naya mechanical keyboard liya, blue switches, sound sun ke maza aa gaya",
+        "क्या तुम्हें पता है कि सूरज की रोशनी को धरती तक आने में आठ मिनट लगते हैं",
+        "आज रात फिर से कोडिंग करूँगा, नया प्रोजेक्ट शुरू किया है",
+        "गणित का यह सवाल बहुत मज़ेदार है, सबको ट्राई करना चाहिए"
+      ],
+      "keywords": [
+        "actually", "technically", "fun fact", "code", "coding", "bug", "debug", "compile", "compiled", "server",
+        "python", "javascript", "algorithm", "complexity", "physics", "chemistry", "maths", "math", "quantum",
+        "nasa", "isro", "black hole", "documentary", "research", "paper", "thesis", "gpu", "benchmark",
+        "keyboard", "linux", "anime", "theory", "formula", "data", "logic", "science", "github", "padhai"
+      ],
+      "emojis": ["🤓", "🧠", "💻", "🔬", "📚", "🧪", "🚀", "⚛️", "📈", "🧮"]
+    },
+    {
+      "id": "planner",
+      "label": "Planner",
+      "emoji": "📅",
+      "description": "Has a spreadsheet, a poll and a backup plan for the backup plan.",
+      "examples": [
+        "ok so here's the plan: meet at 7, dinner at 8, movie at 9:30",
+        "i made a spreadsheet for the trip budget, everyone fill in your column",
+        "tickets booked for the 14th, please confirm by tonight",
+        "reminder: rent is due friday, send your share by thursday",
+        "who's coming? need a final headcount by 6pm",
+        "creating a poll for the date, vote before midnight",
+        "packing list is pinned, don't forget your ID and chargers",
+        "sab log kal 6 baje tak confirm karo, warna booking nahi hogi",
+        "maine itinerary bana di hai, day 1 manali, day 2 kasol",
+        "paise split kar diye hain, sab apna hissa splitwise pe dekh lo",
+        "train 7:40 ki hai, 7 baje tak station pahunchna hai sabko",
+        "poll daal raha hoon, saturday ya sunday, vote karo",
+        "cab book kar di hai, pickup 5:30 pe ghar ke bahar",
+        "कल सुबह सात बजे सब लोग स्टेशन पर मिलना",
+        "मैंने होटल बुक कर दिया है, सब लोग अपना हिस्सा भेज देना",
+        "शनिवार का प्लान पक्का करो, मैं टिकट बुक कर दूँगा"
+      ],
+      "keywords": [
+        "plan", "itinerary", "schedule", "booked", "booking", "book kar", "tickets", "ticket", "confirm",
+        "confirmed", "headcount", "poll", "vote", "reminder", "deadline", "budget", "spreadsheet", "splitwise",
+        "split", "hissa", "pickup", "cab", "train", "flight", "hotel", "packing list", "checklist", "kitne baje",
+        "baje tak", "time pe", "sharp", "agenda", "calendar", "meeting point", "pakka", "final"
+      ],
+      "emojis": ["📅", "🗓️", "✅", "📝", "📌", "⏰", "🧳", "✈️", "📍", "💸", "📋"]
+    }
+  ]
+}

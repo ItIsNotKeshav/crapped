@@ -1,1 +1,20 @@
 PRD Wrapped 2026.md
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.claude/settings.local.json
+# Never commit real chat exports
+*.zip
+/chats/
+public/models/
+public/ort/
+
+# Song pipeline raw data and API cache
+scripts/songs/data/
+scripts/songs/.cache/
+# Song catalogue raw inputs (PRD phase 7): dataset + one-time Last.fm/MusicBrainz pull
+scripts/songs/data/
+scripts/songs/raw/
+.env
+.env.*
