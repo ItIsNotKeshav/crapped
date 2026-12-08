@@ -27,8 +27,8 @@ export const ERA_WORD_MIN_RATIO = 2;
 const RATE_PRIOR = 20;
 /** The 8 vibe features together weigh as much as 2 activity features in the segmentation cost. */
 const VIBE_WEIGHT = 0.5;
-/** Floor for the noise variance estimate (standardised units) so near-noiseless data stays stable. */
-const NOISE_FLOOR = 0.05;
+/** Segmentation noise unit is at least this share of a feature's spread across weeks. */
+const MIN_UNIT_OF_SPREAD = 0.5;
 /** Breaks exact cost ties toward balanced eras (sum of squared lengths); far below real costs. */
 const BALANCE_EPS = 1e-9;
 const BUSY_RATIO = 1.5;
@@ -100,12 +100,18 @@ export interface EraEntity {
   minActiveWeeks?: number;
 }
 
+/**
+ * Per (token, era) record of 4 ints, interleaved for cache locality:
+ *   [count, distinct days, last day seen + 1, first sender + 1 (or -1 once a 2nd sender appears)]
+ */
+const REC = 4;
+const R_CNT = 0;
+const R_DAYS = 1;
+const R_LAST = 2;
+const R_SENDER = 3;
+
 interface EraScratch {
-  cnt: Int32Array;
-  days: Int32Array;
-  lastDay: Int32Array;
-  firstSender: Int32Array;
-  multi: Uint8Array;
+  rec: Int32Array;
   tokYear: Int32Array;
   emo: Int32Array;
   emoSeen: Uint8Array;
@@ -116,11 +122,7 @@ function getScratch(ctx: EraContext): EraScratch {
   const E = ctx.log.emojis.length;
   if (!ctx.scratch) {
     ctx.scratch = {
-      cnt: new Int32Array(T * STRIDE),
-      days: new Int32Array(T * STRIDE),
-      lastDay: new Int32Array(T * STRIDE),
-      firstSender: new Int32Array(T * STRIDE),
-      multi: new Uint8Array(T * STRIDE),
+      rec: new Int32Array(T * STRIDE * REC),
       tokYear: new Int32Array(T),
       emo: new Int32Array(E * STRIDE),
       emoSeen: new Uint8Array(E),
@@ -134,12 +136,12 @@ function getScratch(ctx: EraContext): EraScratch {
 /* ------------------------------------------------------------------ */
 
 /**
- * Optimal contiguous segmentation of W rows (weeks) x NF columns (weighted, standardised
- * features) into k = 2..kMax segments of >= ERA_MIN_WEEKS rows, minimising within-segment
- * squared error by dynamic programming (O(kMax * W^2 * NF)). k is chosen BIC-style:
- *   SSE_k / sigma^2 + k * (D + 1) * ln(W)
- * where sigma^2 is a robust noise estimate (median absolute week-to-week difference) and
- * D the effective number of features, so extra eras only appear when they really differ.
+ * Optimal contiguous segmentation of W rows (weeks) x nf columns into k = 2..kMax segments of
+ * >= ERA_MIN_WEEKS rows, minimising within-segment squared error by dynamic programming
+ * (O(kMax * W^2 * nf)). Columns must already be in noise units (unit variance for pure noise),
+ * scaled by their weight. k is chosen BIC-style:
+ *   SSE_k + k * (D + 1) * ln(W)      (D = sum of squared weights of non-constant columns)
+ * so a further era only appears when it explains clearly more than noise would.
  * Returns segment start rows (first is always 0).
  */
 export function segmentWeeks(Z: Float64Array, W: number, nf: number, weights: ArrayLike<number>): number[] {
@@ -189,29 +191,22 @@ export function segmentWeeks(Z: Float64Array, W: number, nf: number, weights: Ar
     }
   }
 
-  // robust noise estimate and effective dimension
   let dEff = 0;
-  const diffs: number[] = [];
   for (let f = 0; f < nf; f++) {
-    let constant = true;
     for (let w = 1; w < W; w++) {
-      const d = Math.abs(Z[w * nf + f]! - Z[(w - 1) * nf + f]!);
-      if (Z[w * nf + f] !== Z[f]) constant = false;
-      diffs.push(d);
+      if (Z[w * nf + f] !== Z[f]) {
+        dEff += (weights[f] ?? 1) ** 2;
+        break;
+      }
     }
-    if (!constant) dEff += (weights[f] ?? 1) ** 2;
-    else diffs.length -= W - 1; // drop a constant feature's zero diffs
   }
-  diffs.sort((a, b) => a - b);
-  const med = diffs.length ? diffs[diffs.length >> 1]! : 0;
-  const sigma2 = Math.max(NOISE_FLOOR, (med / 0.6745) ** 2 / 2);
 
   let bestK = 2;
   let bestBic = Number.POSITIVE_INFINITY;
   for (let k = 2; k <= kMax; k++) {
     const sse = dp[k * stride + W]!;
     if (sse === Number.POSITIVE_INFINITY) continue;
-    const bic = sse / sigma2 + k * (dEff + 1) * Math.log(W);
+    const bic = sse + k * (dEff + 1) * Math.log(W);
     if (bic < bestBic - 1e-9) {
       bestBic = bic;
       bestK = k;
@@ -271,13 +266,16 @@ export function computeEras(ctx: EraContext, entity: EraEntity): Era[] {
 
   /* ---- weekly aggregates (pass 1 over the entity's messages) ---- */
   const agg = new Float64Array(W * NA);
+  const weekOfMsg = new Int32Array(count).fill(-1); // -1 = outside the range
   let inRange = 0;
   for (let k = 0; k < count; k++) {
     const i = indices ? indices[k]! : k;
     const d = log.day[i]!;
     if (d < startDay || d > endDay) continue;
     inRange++;
-    const base = weekOf(d) * NA;
+    const week = weekOf(d);
+    weekOfMsg[k] = week;
+    const base = week * NA;
     agg[base + A_MSG]!++;
     if (log.hour[i]! < NIGHT_END_HOUR) agg[base + A_NIGHT]!++;
     const kind = log.kind[i]!;
@@ -325,8 +323,14 @@ export function computeEras(ctx: EraContext, entity: EraEntity): Era[] {
     X[x + F_WORDS] = shrink(agg[a + A_WORDS]!, text, prior[F_WORDS]!);
     for (let b = 0; b < 8; b++) X[x + F_VIBE + b] = shrink(agg[a + A_VIBE + b]!, text, prior[F_VIBE + b]!);
   }
-  const Zu = new Float64Array(W * NF); // unweighted z (traits)
-  const Zw = new Float64Array(W * NF); // weighted z (segmentation)
+  // Zu: deviation in units of the feature's spread across weeks (traits compare these).
+  // Zs: deviation in units of the feature's own week-to-week noise, weighted (segmentation).
+  // Both divisors are floored at STD_FLOOR, the smallest change worth noticing; the noise unit
+  // is also never finer than MIN_UNIT_OF_SPREAD x the spread, so one blended boundary week in
+  // otherwise clean data cannot justify an era of its own.
+  const Zu = new Float64Array(W * NF);
+  const Zs = new Float64Array(W * NF);
+  const diffs = new Float64Array(W - 1);
   for (let f = 0; f < NF; f++) {
     let mean = 0;
     for (let w = 0; w < W; w++) mean += X[w * NF + f]!;
@@ -335,15 +339,20 @@ export function computeEras(ctx: EraContext, entity: EraEntity): Era[] {
     for (let w = 0; w < W; w++) v += (X[w * NF + f]! - mean) ** 2;
     const rawStd = Math.sqrt(v / W);
     if (!(rawStd > 1e-9 * Math.max(1, Math.abs(mean)))) continue; // constant feature -> zeros
+    for (let w = 1; w < W; w++) diffs[w - 1] = Math.abs(X[w * NF + f]! - X[(w - 1) * NF + f]!);
+    diffs.sort();
+    // robust noise sd from first differences (level shifts barely move the median)
+    const noise = diffs[(W - 1) >> 1]! / (0.6745 * Math.SQRT2);
     const std = Math.max(rawStd, STD_FLOOR[f]!);
+    const unit = Math.max(noise, STD_FLOOR[f]!, MIN_UNIT_OF_SPREAD * rawStd);
     for (let w = 0; w < W; w++) {
-      const z = (X[w * NF + f]! - mean) / std;
-      Zu[w * NF + f] = z;
-      Zw[w * NF + f] = z * WEIGHTS[f]!;
+      const dev = X[w * NF + f]! - mean;
+      Zu[w * NF + f] = dev / std;
+      Zs[w * NF + f] = (dev / unit) * WEIGHTS[f]!;
     }
   }
 
-  const starts = segmentWeeks(Zw, W, NF, WEIGHTS);
+  const starts = segmentWeeks(Zs, W, NF, WEIGHTS);
   const K = starts.length;
   const eraOfWeek = new Int32Array(W);
   for (let e = 0; e < K; e++) {
@@ -360,30 +369,38 @@ export function computeEras(ctx: EraContext, entity: EraEntity): Era[] {
   const touchedEmo: number[] = [];
   const eraTok = new Float64Array(K);
   let allTok = 0;
+  const rec = sc.rec;
+  const tokYear = sc.tokYear;
+  const occTok = log.occTok;
+  const occCnt = log.occCnt;
   for (let k = 0; k < count; k++) {
+    const week = weekOfMsg[k]!;
+    if (week < 0) continue;
     const i = indices ? indices[k]! : k;
-    const d = log.day[i]!;
-    if (d < startDay || d > endDay) continue;
-    const e = eraOfWeek[weekOf(d)]!;
+    const e = eraOfWeek[week]!;
+    const d1 = log.day[i]! + 1;
     hours[e * 24 + log.hour[i]!]!++;
-    const s = log.sender[i]!;
-    if (senders) senders[e * M + s]!++;
+    const s1 = log.sender[i]! + 1;
+    if (senders) senders[e * M + s1 - 1]!++;
+    let msgTok = 0;
     for (let o = log.occStart[i]!, end = log.occStart[i + 1]!; o < end; o++) {
-      const tok = log.occTok[o]!;
-      const c = log.occCnt[o]!;
-      const key = tok * STRIDE + e;
-      if (sc.tokYear[tok] === 0) touchedTok.push(tok);
-      sc.tokYear[tok]! += c;
-      sc.cnt[key]! += c;
-      if (sc.lastDay[key] !== d + 1) {
-        sc.lastDay[key] = d + 1;
-        sc.days[key]!++;
+      const tok = occTok[o]!;
+      const c = occCnt[o]!;
+      const r = (tok * STRIDE + e) * REC;
+      if (tokYear[tok] === 0) touchedTok.push(tok);
+      tokYear[tok]! += c;
+      rec[r + R_CNT]! += c;
+      if (rec[r + R_LAST] !== d1) {
+        rec[r + R_LAST] = d1;
+        rec[r + R_DAYS]!++;
       }
-      if (sc.firstSender[key] === 0) sc.firstSender[key] = s + 1;
-      else if (sc.firstSender[key] !== s + 1) sc.multi[key] = 1;
-      eraTok[e]! += c;
-      allTok += c;
+      const fs = rec[r + R_SENDER]!;
+      if (fs === 0) rec[r + R_SENDER] = s1;
+      else if (fs !== s1) rec[r + R_SENDER] = -1;
+      msgTok += c;
     }
+    eraTok[e]! += msgTok;
+    allTok += msgTok;
     for (let o = log.emoStart[i]!, end = log.emoStart[i + 1]!; o < end; o++) {
       const id = log.emoId[o]!;
       if (!sc.emoSeen[id]) {
@@ -490,14 +507,7 @@ export function computeEras(ctx: EraContext, entity: EraEntity): Era[] {
   // reset touched scratch for the next entity
   for (const tok of touchedTok) {
     sc.tokYear[tok] = 0;
-    for (let e = 0; e < STRIDE; e++) {
-      const key = tok * STRIDE + e;
-      sc.cnt[key] = 0;
-      sc.days[key] = 0;
-      sc.lastDay[key] = 0;
-      sc.firstSender[key] = 0;
-      sc.multi[key] = 0;
-    }
+    sc.rec.fill(0, tok * STRIDE * REC, (tok + 1) * STRIDE * REC);
   }
   for (const id of touchedEmo) {
     sc.emoSeen[id] = 0;
@@ -527,10 +537,10 @@ function distinctiveWord(
   let bestZ = Number.NEGATIVE_INFINITY;
   for (const tok of touched) {
     if (ctx.excludedTokens[tok]) continue;
-    const key = tok * STRIDE + e;
-    const ye = sc.cnt[key]!;
-    if (ye < ERA_WORD_MIN_USES || sc.days[key]! < ERA_WORD_MIN_DAYS) continue;
-    if (group && ERA_WORD_MIN_SENDERS_GROUP > 1 && !sc.multi[key]) continue;
+    const r = (tok * STRIDE + e) * REC;
+    const ye = sc.rec[r + R_CNT]!;
+    if (ye < ERA_WORD_MIN_USES || sc.rec[r + R_DAYS]! < ERA_WORD_MIN_DAYS) continue;
+    if (group && ERA_WORD_MIN_SENDERS_GROUP > 1 && sc.rec[r + R_SENDER] !== -1) continue;
     const yr = sc.tokYear[tok]! - ye;
     const ratio = (ye + 0.5) / ne / ((yr + 0.5) / nr);
     if (ratio < ERA_WORD_MIN_RATIO) continue;

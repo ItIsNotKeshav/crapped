@@ -38,7 +38,7 @@ export function seasonsChat() {
   const summer = daysOf('2026-06-01', '2026-08-31', (d) => {
     const rows: ReturnType<DayPlan> = [];
     for (let k = 0; k < 10; k++) rows.push([1, k, who(d + k), 'text', 'msg']);
-    for (let k = 0; k < 10; k++) rows.push([20, k, who(d + k + 1), 'text', d % 9 === 0 && d < 80 && k < 2 ? 'goa trip' : 'msg']);
+    for (let k = 0; k < 10; k++) rows.push([20, k, who(d + k + 1), 'text', d % 9 === 0 && d < 80 && k < 2 ? 'goa msg' : 'msg']);
     return rows;
   });
   const autumn = daysOf('2026-09-01', '2026-11-29', (d) => [

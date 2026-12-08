@@ -12,6 +12,19 @@ Builds the committed per-language song files `src/data/songs/{en,hi,pa,ta,te}.js
 | Hand-picked songs with vibe lines (the old `src/data/songs.json`) | `scripts/songs/manual.json` | Yes. Always included; wins duplicates |
 | One-time MusicBrainz + ListenBrainz pull | `scripts/songs/raw/` (gzipped JSON responses) | No (gitignored) |
 
+## Status of the current pull (2026-12-08)
+
+The pull was stopped part-way to ship the catalogue; the committed files were built from the
+cache as it stood. Done: stages 1-7 (artist and release searches, radio, sitewide, release
+expansion, popularity, LB metadata for 30,564 recordings) and 28 of 141 batches of stage 8.
+Left: about 113 batches of stage 8 (~9,000 release languages; recordings without one fall back to
+language-named crowd tags or are left out) and all of stage 9 (up to 600 per-track searches for
+dataset `indian`/`pop-film` tracks; 558 of them are currently unresolved and dropped). At
+MusicBrainz's current pace (frequent "server busy" 503s) that is roughly 25-30 minutes.
+
+To resume, run `npm run songs:pull` (it continues from the cache and skips everything already
+fetched), then `npm run songs:build`.
+
 ## Re-pull and re-build
 
 ```sh

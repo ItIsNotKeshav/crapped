@@ -2,7 +2,7 @@
 
 **Start here.** This is the single source of truth for picking the project up on a new machine or in a new Claude Code session. `CLAUDE.md` points here. `BUILD_STATUS.md` is the older chronological log; this file supersedes it.
 
-Last updated: 2026-12-08 ~14:35 IST. Sections marked **IN FLIGHT** describe work that was running when this was written; see "If the last session was cut off".
+Last updated: 2026-12-08 ~14:40 IST. Sections marked **IN FLIGHT** describe work that was running when this was written; see "If the last session was cut off".
 
 ---
 
@@ -38,11 +38,18 @@ The full spec is `PRD Wrapped 2026.md` in the project root. It is **gitignored o
 - Phase 4 share cards (`src/share/**`).
 - Phase 6 audit, with most of its fixes.
 - Content: 155 starter songs, gender-neutral Hinglish roasts, and the eras/moments copy (`src/data/eras.json`, `src/data/moments.json`).
+- **Phase 7 song catalogue (done 2026-12-08 14:40).** 5,300 songs in `src/data/songs/{en,hi,pa,ta,te}.json`: en 2000, hi 1500, pa/ta/te 600 each. 1.2 MB raw, 207 KB gzip, lazy-loaded. Built from the 155 manual songs (they win duplicates and keep their vibe lines), the Spotify dataset, and MusicBrainz/ListenBrainz. The loader globs only `src/data/songs/*.json`. Greedy song assignment was sped up (100 members: 149 ms → 11 ms). `npx vitest run src/ai scripts/songs` passes (141 tests). Details: `scripts/songs/README.md`.
+  - **Pull was stopped early on purpose:** stage 8 (release languages) reached 28/141 batches; stage 9 (resolving the dataset's 558 `indian`/`pop-film` tracks) didn't start. To finish (~25-30 min, rate-limited): `npm run songs:pull` (resumes from `scripts/songs/raw/`, which needs the owner's cache or a fresh pull), then `npm run songs:build`. Needs `scripts/songs/data/spotify_tracks.csv` from the owner.
+  - **Known quality issues (optional follow-ups):**
+    - Many MusicBrainz songs have no usable crowd tags, so they fall back to per-language default tags. ta/te lean dramatic/romantic; pa leans hype/party. Planned fix: tags from title words and the artist's average mood from the dataset.
+    - About 1,100 dataset tracks were moved to hi/pa/ta/te by their artist's usual language. A few are wrong: crossover artists like KSHMR and Hanumankind land in `hi`, and Brazilian "BK" landed in `pa`.
+    - planner/dry/spammy/nerdy tags are rare outside the manual list.
+    - Credit MusicBrainz (tags are CC BY-NC-SA).
+  - Bundle impact not re-measured after the catalogue; check `npm run build` (main chunk was 540 KB / 176 KB gzip before).
 
 ### IN FLIGHT when this was written (check these first)
 | Work | Owner (agent) | How to tell it finished |
 |---|---|---|
-| Phase 7 song catalogue: `scripts/songs/*` and `src/data/songs/{en,hi,pa,ta,te}.json`, built from the Spotify dataset + MusicBrainz/ListenBrainz | `ai-worker` | The 5 files exist and `npx vitest run src/ai scripts/songs` passes. If the pull was cut off, re-run `npm run songs:pull` (it resumes from its cache), then `npm run songs:build`. |
 | Eras + moments computed in stats (`MemberStats/GroupStats.eras/moments`) | `stats-engine` | `npx vitest run src/stats` is green and `computeStats` fills `eras`/`moments` with arrays. |
 | UI audit fixes: M1 (shader 30 fps cap, pause when hidden/off-screen, static picker tiles, DPR ≤ 1.5 on touch, cheaper halftone, no preserveDrawingBuffer), L6 (pulse), L7 (glass blur), M2/L1 (saved file stores a 70-char snippet, safe filename), and eras/moments in the saved-file validator | `story-ui` | `npx tsc -b` is clean (an earlier error at `src/app/wrappedFile.ts:224/256` means the validator part isn't done) and `npx vitest run src/app` is green. |
 

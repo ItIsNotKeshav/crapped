@@ -179,7 +179,7 @@ export function Story({ title, cards, ctx, music, muted, onMute, onExit }: Story
         const q = Math.round(music.pulse() * PULSE_STEPS);
         if (q !== lastPulse) {
           lastPulse = q;
-          const v = String(q / PULSE_STEPS);
+          const v = (q / PULSE_STEPS).toFixed(3);
           frameRef.current?.querySelectorAll<HTMLElement>('.display.accent').forEach((el) => el.style.setProperty('--pulse', v));
         }
       }
