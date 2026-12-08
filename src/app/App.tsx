@@ -3,7 +3,7 @@
  * Chat data lives only in this component's memory and the pipeline worker; nothing is persisted.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { computeFallbackAi, modelNeedsConsent, runAi } from '../ai/client';
+import { modelNeedsConsent, runAi } from '../ai/client';
 import titlesJson from '../data/titles.json';
 import vibesJson from '../data/vibes.json';
 import type { AiStatus, DateOrder, RoastLevel, TitlesFile, VibesFile } from '../types';
@@ -131,7 +131,13 @@ export default function App() {
       setMeId(null);
       setRoastLevel(w.roastLevel);
       setShowText(w.showText);
-      setResult({ meta: w.meta, stats: w.stats, aiInput: { year: w.stats.year, members: [] }, timings: { mergeMs: 0, statsMs: 0, aiInputMs: 0, totalMs: 0 } });
+      setResult({
+        meta: w.meta,
+        stats: w.stats,
+        aiInput: { year: w.stats.year, members: [] },
+        rulesAi: w.ai,
+        timings: { mergeMs: 0, statsMs: 0, aiInputMs: 0, rulesMs: 0, totalMs: 0 },
+      });
       setAi({ results: w.ai, phase: 'done', progress: 1 });
       setAskAi(false);
       setScreen({ name: 'picker' });
@@ -185,9 +191,9 @@ export default function App() {
     try {
       const r = await c.build(buildSenderMap(summary.preview.senders, edits), summary.preview.year, setStage);
       setResult(r);
-      // instant rule-based results first, then the on-device model in the background
-      const [fallback, ask] = await Promise.all([computeFallbackAi(r.aiInput), modelNeedsConsent()]);
-      setAi({ results: fallback, phase: 'waiting', progress: 0 });
+      // instant rule-based results (computed in the pipeline worker) first, then the model in the background
+      const ask = await modelNeedsConsent();
+      setAi({ results: r.rulesAi, phase: 'waiting', progress: 0 });
       setAskAi(ask);
       setScreen({ name: 'picker' });
       if (!ask) startModel(r);
@@ -202,7 +208,7 @@ export default function App() {
     const ctrl = new AbortController();
     aiAbort.current = ctrl;
     setAskAi(false);
-    void runAi(r.aiInput, { signal: ctrl.signal, onStatus: (st) => setAi((prev) => aiFromStatus(prev, st)) });
+    void runAi(r.aiInput, { signal: ctrl.signal, fallback: r.rulesAi, onStatus: (st) => setAi((prev) => aiFromStatus(prev, st)) });
   }
 
   /**
