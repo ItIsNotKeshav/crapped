@@ -26,5 +26,11 @@ export const ELIGIBLE_MIN_MESSAGES = 50;
 /** Minimum reply samples for the fastest / slowest reply awards. */
 export const REPLY_AWARD_MIN_SAMPLES = 10;
 
+/**
+ * One message repeating the same word or emoji more than this many times (a laughing emoji x 100) counts it
+ * once for that message. Message floods are collapsed earlier, in parser/spam.ts.
+ */
+export const SPAM_REPEAT_MAX = 30;
+
 /** Top-N size for words, emojis and swears. */
 export const TOP_N = 5;

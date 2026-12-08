@@ -37,9 +37,13 @@ const sameOriginFetch: typeof fetch = (input, init) => {
 };
 
 function configureTransformers(): void {
-  env.allowRemoteModels = false;
-  env.allowLocalModels = true;
-  env.localModelPath = modelRootUrl(ORIGIN);
+  // Our own origin is the "remote" hub: transformers.js 4.x only checks a file exists (it does
+  // so for tokenizer_config.json) on the cache, a filesystem path or the remote host, so a URL
+  // localModelPath makes the tokenizer look missing. sameOriginFetch + CSP keep it same-origin.
+  env.allowLocalModels = false;
+  env.allowRemoteModels = true;
+  env.remoteHost = modelRootUrl(ORIGIN);
+  env.remotePathTemplate = '{model}/';
   // Cache API for model files only (bucket MODEL_CACHE_NAME). No chat data is ever stored.
   env.useBrowserCache = typeof caches !== 'undefined';
   env.cacheKey = MODEL_CACHE_NAME;

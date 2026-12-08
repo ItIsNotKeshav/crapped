@@ -15,5 +15,6 @@ export { readChatFile } from './readChatFile';
 export { parseChatText } from './parseChatText';
 export { applySenderMap } from './senders';
 export { selectYear } from './selectYear';
+export { dropSpamRuns, SPAM_RUN_MAX } from './spam';
 export type { SelectYearOptions } from './selectYear';
 export { maskPhoneNumber } from './phone';

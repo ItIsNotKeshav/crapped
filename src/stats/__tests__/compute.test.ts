@@ -571,3 +571,27 @@ describe('titles inside computeStats', () => {
     expect(s.titles['Asha']!.vars).toMatchObject({ name: 'Asha', rank: '1', total: '80', n: '80', group: 'Goa Trip' });
   });
 });
+
+describe('spam inside one message', () => {
+  const laugh = String.fromCodePoint(0x1f602);
+  const stats = computeStats(
+    chat([
+      { t: '2026-01-01 10:00', s: 'Asha', text: laugh.repeat(31) },
+      { t: '2026-01-01 10:01', s: 'Asha', text: laugh.repeat(30) },
+      { t: '2026-01-01 10:02', s: 'Bilal', text: Array(40).fill('spam').join(' ') + ' hello' },
+    ]),
+    { stopwords: NO_STOP, swears: [] },
+  );
+
+  it('counts an emoji repeated more than 30 times in a message once', () => {
+    const asha = byName(stats.members, 'Asha');
+    expect(asha.emojis).toBe(31); // 1 + 30
+    expect(asha.laughs).toBe(31);
+  });
+
+  it('counts a word repeated more than 30 times in a message once', () => {
+    const bilal = byName(stats.members, 'Bilal');
+    expect(bilal.words).toBe(2);
+    expect(bilal.topWords.find((w) => w.value === 'spam')?.count).toBe(1);
+  });
+});

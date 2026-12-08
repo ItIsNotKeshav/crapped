@@ -6,6 +6,8 @@
 import type { ComponentType } from 'react';
 import type { ChatMeta } from '../../app/protocol';
 import type { AiResults, MemberStats, RoastLevel, TitlesFile, VibesFile, WrappedStats } from '../../types';
+import type { Energy } from '../audio/music';
+import type { FieldRegion, Skin } from '../skins';
 
 export type AiPhase =
   /** Waiting for the user to allow the model download (slow / data-saver connection). */
@@ -25,7 +27,8 @@ export interface StoryAi {
 }
 
 export interface StoryCtx {
-  kind: 'member' | 'group';
+  /** 'dm' is the shared story of a two-person chat. */
+  kind: 'member' | 'group' | 'dm';
   meta: ChatMeta;
   stats: WrappedStats;
   /** The member whose story this is (null for the group story). */
@@ -36,6 +39,12 @@ export interface StoryCtx {
   roastLevel: RoastLevel;
   /** User toggle: allow a short snippet of real message text on the intro card. Default false. */
   showText: boolean;
+  /** Active UI version (design pack). */
+  skin: Skin;
+  /** Seconds per beat of the soundtrack, for beat-length animations. */
+  beat: number;
+  /** The member the viewer said they are (picker), or null. In memory only, never persisted. */
+  meId: string | null;
 }
 
 export interface CardProps {
@@ -44,25 +53,19 @@ export interface CardProps {
   still: boolean;
 }
 
-export interface CardTheme {
-  /** CSS background (solid colour or gradient). */
-  bg: string;
-  /** Main text colour. */
-  fg: string;
-  /** Highlight colour (numbers, bars). */
-  accent: string;
-  /** Secondary text colour. */
-  muted: string;
-  /** Surface colour for chips/panels on top of bg. */
-  panel: string;
-}
-
 export interface CardSpec {
   /** Stable within a story (e.g. 'volume', 'g-awards-2'). */
   id: string;
   /** Short human label ("Activity"). */
   label: string;
-  theme: CardTheme;
+  /** Where the shader field sits; content uses the rest of the card. */
+  field: FieldRegion;
+  /** Soundtrack energy while this card shows. */
+  energy: Energy;
+  /** Length in bars (default: the track's barsPerCard). */
+  bars?: number;
+  /** Play an impact hit when this card lands (title reveal). */
+  impact?: boolean;
   Component: ComponentType<CardProps>;
   /** True for cards that show AI results (vibe, twin, song). */
   ai?: boolean;
