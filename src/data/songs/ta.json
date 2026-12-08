@@ -1,0 +1,14 @@
+{"version":1,"songs":[
+{"id":"why-this-kolaveri-di","title":"Why This Kolaveri Di","artist":"Dhanush","language":"ta","vibe":"For the friend who turns a sad moment into a meme within thirty seconds.","tags":["unhinged","funny","sad"],"mood":{"valence":0.89,"energy":0.79,"danceability":0.82,"tempo":140},"popularity":64},
+{"id":"ponni-nadhi-a-r-rahman","title":"Ponni Nadhi","artist":"A.R. Rahman, A. R. Reihana, Bamba Bakya","language":"ta","tags":["dramatic","flirty"],"mood":{"valence":0.56,"energy":0.64,"danceability":0.69,"tempo":152},"popularity":77},
+{"id":"tum-tum-thaman-s","title":"Tum Tum","artist":"Thaman S, Srivardhini, Aditi Bhavaraju","language":"ta","tags":["party","hype","wholesome","dramatic","funny"],"mood":{"valence":0.91,"energy":0.76,"danceability":0.74,"tempo":147},"popularity":70},
+{"id":"theethiriyaai-pritam","title":"Theethiriyaai","artist":"Pritam, Sid Sriram","language":"ta","tags":["dramatic","night-owl"],"mood":{"valence":0.4,"energy":0.6,"danceability":0.56,"tempo":94},"popularity":63},
+{"id":"kannamma-santhosh-narayanan","title":"Kannamma","artist":"Santhosh Narayanan, Pradeep Kumar, Dhee","language":"ta","tags":["chill","quiet","dramatic","romantic"],"mood":{"valence":0.44,"energy":0.27,"danceability":0.59,"tempo":125},"popularity":62},
+{"id":"muzumathi-a-r-rahman","title":"Muzumathi","artist":"A.R. Rahman, Srinivas","language":"ta","tags":["chill","quiet","dramatic","romantic"],"mood":{"valence":0.57,"energy":0.33,"danceability":0.71,"tempo":138},"popularity":60},
+{"id":"laali-laali-ghibran","title":"Laali Laali","artist":"Ghibran, Sathyaprakash","language":"ta","tags":["dramatic","night-owl"],"mood":{"valence":0.26,"energy":0.62,"danceability":0.72,"tempo":124},"popularity":57},
+{"id":"unna-nenachu-ilaiyaraaja","title":"Unna Nenachu","artist":"Ilaiyaraaja, Sid Sriram","language":"ta","tags":["chill","quiet","dramatic","sad"],"mood":{"valence":0.25,"energy":0.24,"danceability":0.33,"tempo":83},"popularity":57},
+{"id":"paravaiye-engu-irukkirai-ilaiyaraaja","title":"Paravaiye Engu Irukkirai","artist":"Ilaiyaraaja","language":"ta","tags":["wholesome","dramatic","flirty"],"mood":{"valence":0.76,"energy":0.62,"danceability":0.83,"tempo":130},"popularity":56},
+{"id":"innisai-paadivarum-unnikrishnan","title":"Innisai Paadivarum","artist":"Unnikrishnan","language":"ta","tags":["dramatic","hype"],"mood":{"valence":0.39,"energy":0.79,"danceability":0.58,"tempo":83},"popularity":55},
+{"id":"dancela-bodha-yethuda-pritam","title":"Dancela Bodha Yethuda","artist":"Pritam, Anirudh Ravichander","language":"ta","tags":["hype","party"],"mood":{"valence":0.6,"energy":0.92,"danceability":0.65,"tempo":136},"popularity":54},
+{"id":"vinayagane-vinai-theerpavane-revival-sirkazhi-govindarajan","title":"Vinayagane Vinai Theerpavane Revival","artist":"Sirkazhi Govindarajan","language":"ta","tags":["flirty","romantic"],"mood":{"valence":0.65,"energy":0.67,"danceability":0.42,"tempo":100},"popularity":47}
+]}

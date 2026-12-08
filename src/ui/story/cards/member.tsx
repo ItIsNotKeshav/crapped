@@ -17,9 +17,9 @@ import {
   ordinal,
   plural,
   shortName,
-  truncateSnippet,
   weekdayName,
 } from '../../format';
+import { firstTextSnippet } from '../../snippet';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { Bar, BeatWords, Body, Chip, Collide, Columns, CountUp, Display, Label, PopEmoji, Rise, Row, Shell, Slam, StreakDots, Tilt, Vinyl, useCardEnv, useInteract, useSfxAt } from '../kit';
@@ -39,6 +39,8 @@ export function IntroCard({ ctx }: CardProps) {
   const m = me(ctx);
   const first = m.firstMessage;
   const name = firstName(m.name);
+  // the same snippet a saved Wrapped file stores (src/app/wrappedFile.ts)
+  const quote = ctx.showText && first?.kind === 'text' ? firstTextSnippet(first.text) : '';
   return (
     <Shell kicker={`${shortName(groupName(ctx), 28)} · Wrapped`}>
       <Rise>
@@ -55,8 +57,8 @@ export function IntroCard({ ctx }: CardProps) {
       {first ? (
         <Rise at={4} className="mt-4">
           <Row k="First text" v={`${formatDate(first.ts, { year: false })}, ${formatTime(first.ts)}`} />
-          {ctx.showText && first.kind === 'text' && first.text ? (
-            <div className="quote mt-2 rounded-2xl px-4 py-3 text-[15px] leading-snug">&ldquo;{truncateSnippet(first.text, 70)}&rdquo;</div>
+          {quote ? (
+            <div className="quote mt-2 rounded-2xl px-4 py-3 text-[15px] leading-snug">&ldquo;{quote}&rdquo;</div>
           ) : first.kind !== 'text' ? (
             <Row k="It was" v={first.kind === 'media' ? 'A media file. Iconic.' : 'Deleted. Already hiding things.'} />
           ) : null}

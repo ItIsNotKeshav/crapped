@@ -1,0 +1,10 @@
+{"version":1,"songs":[
+{"id":"naatu-naatu","title":"Naatu Naatu","artist":"Rahul Sipligunj, Kaala Bhairava","language":"te","vibe":"For the friend who turns every dance-off into a competitive sport.","tags":["party","hype","chaotic","squad"]},
+{"id":"buttabomma-armaan-malik","title":"Buttabomma","artist":"Armaan Malik, Thaman S","language":"te","tags":["wholesome","dramatic","funny"],"mood":{"valence":0.89,"energy":0.64,"danceability":0.67,"tempo":115},"popularity":64},
+{"id":"ay-pilla-haricharan","title":"Ay Pilla","artist":"Haricharan, Pawan Ch","language":"te","tags":["dramatic","night-owl"],"mood":{"valence":0.39,"energy":0.55,"danceability":0.5,"tempo":140},"popularity":59},
+{"id":"dhoom-dhaam-santhosh-narayanan","title":"Dhoom Dhaam","artist":"Santhosh Narayanan, Rahul Sipligunj, Kasarla Shyam","language":"te","tags":["dramatic","savage","hype","funny"],"mood":{"valence":0.87,"energy":0.9,"danceability":0.6,"tempo":97},"popularity":59},
+{"id":"tharangini-a-r-rahman","title":"Tharangini","artist":"A.R. Rahman, Sarthak Kalyani, Mira Sengupta","language":"te","tags":["dramatic","romantic"],"mood":{"valence":0.41,"energy":0.48,"danceability":0.68,"tempo":145},"popularity":56},
+{"id":"allari-motha-pritam","title":"Allari Motha","artist":"Pritam, Nakash Aziz","language":"te","tags":["hype","party"],"mood":{"valence":0.66,"energy":0.93,"danceability":0.65,"tempo":136},"popularity":53},
+{"id":"senaathipathi-nene-g-v-prakash","title":"Senaathipathi Nene","artist":"G. V. Prakash, Anurag Kulkarni","language":"te","tags":["dramatic","flirty"],"mood":{"valence":0.71,"energy":0.63,"danceability":0.6,"tempo":104},"popularity":48},
+{"id":"nacchite-ye-panaina-arijit-singh","title":"Nacchite Ye Panaina","artist":"Arijit Singh","language":"te","tags":["dramatic","flirty"],"mood":{"valence":0.55,"energy":0.71,"danceability":0.65,"tempo":135},"popularity":0}
+]}

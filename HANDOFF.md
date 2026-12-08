@@ -1,191 +1,214 @@
 # Handoff: WhatsApp Chat Wrapped 2026
 
-Snapshot: 2026-12-08. Spec: `PRD Wrapped 2026.md` (gitignored, kept outside the repo). Progress log: `BUILD_STATUS.md`. Plain-English explainer of the analysis: `HOW_YOUR_CHAT_IS_ANALYSED.md`.
+**Start here.** This is the single source of truth for picking the project up on a new machine or in a new Claude Code session. `CLAUDE.md` points here. `BUILD_STATUS.md` is the older chronological log; this file supersedes it.
 
-## What it is
+Last updated: 2026-12-08 ~14:35 IST. Sections marked **IN FLIGHT** describe work that was running when this was written; see "If the last session was cut off".
 
-A static site. You drop in a WhatsApp chat export (`.txt` or `.zip`) and get a Spotify-Wrapped-style story for the year: one for the whole group, one for each person, and a separate "Our Wrapped" for a one-on-one chat. **Everything runs in the browser.** There is no backend and no analytics, and chat text never leaves the device.
+---
 
-- Live: https://chat-wrapped-2026.vercel.app (production). The on-device AI model and the spam filter are live.
-- Vercel project `chat-wrapped-2026` (account `itisnotkeshav`). Preview URLs are behind Vercel login (they return 302), so share the production URL.
-- **Nothing is committed to git yet.** The work lives uncommitted in worktree `claude/keen-mestorf-98cb53`. `main` only has "Build 1".
+## 1. What it is
 
-## Stack
+A static website. You drop in a WhatsApp chat export (`.txt` or `.zip`) and get a Spotify-Wrapped-style story for the year: one for the whole group, one for each person, and a separate "Our Wrapped" for a one-on-one chat. **Everything runs in the browser.** There is no backend and no analytics, and chat text never leaves the device.
 
-Vite 6, React 19, TypeScript 5.9, Tailwind 4, framer-motion, Vitest 3. Web Workers run the pipeline and the AI. `@huggingface/transformers` (ONNX Runtime Web, WASM) runs the optional on-device model. `@zip.js/zip.js` reads zips. Fonts are self-hosted through `@fontsource`.
+- Live (older build, from before this session's work): https://chat-wrapped-2026.vercel.app (Vercel project `chat-wrapped-2026`, account `itisnotkeshav`).
+- Repo: `megautam18/crapped`. `main` holds "Build 1" plus the teammate's PR #1 (UI, AI, DM stories). This session's work is on the branch described in section 9.
 
-Vite 6, not 7 or 8, because local Node is 20.18 (Vite 7 and later need 20.19+).
+## 2. The spec (PRD summary)
 
-## Commands
+The full spec is `PRD Wrapped 2026.md` in the project root. It is **gitignored on purpose**, so you may not have it. Ask the owner for it. The essentials:
 
+- **Goals:** upload to first story card in < 10 s for 40,000 messages on a mid-range phone (AI may load later); mobile-first; shareable 1080x1920 PNG cards; funny, specific roasts backed by real numbers.
+- **Non-goals:** accounts, backend, database, cloud AI APIs, analytics, reading media, matching people outside the chat.
+- **Privacy:** chat data only in memory. Nothing chat-derived goes in localStorage, IndexedDB, URLs or logs. Fonts, model and scripts are same-origin. CSP has `connect-src 'self'`. Model files may be cached.
+- **Phases:** 1 parser, 2 stats, 3 story UI, 4 share cards, 5 AI (vibe, Text Twin, song), 6 privacy/perf audit, 7 song catalogue. All seven are built (see section 3 for the remaining fixes).
+- **Done when:**
+  - Android + iPhone exports parse correctly.
+  - No out-of-year message is counted.
+  - 40k messages show stats in < 10 s on a mid-range phone.
+  - No request carries chat data.
+  - It works with the AI model blocked.
+  - Hinglish chats give sensible vibes.
+
+  The audit (section 6) passed all but the 40k timing for groups of 25+ members.
+
+## 3. Status and what's left (the queue)
+
+### Done
+- Phases 1-5 and 7, plus extras: 4 skins, a WebGL shader, a procedural soundtrack, DM story, "Which one is you?", saved Wrapped file, spam filter, model consent on phones.
+- Phase 4 share cards (`src/share/**`).
+- Phase 6 audit, with most of its fixes.
+- Content: 155 starter songs, gender-neutral Hinglish roasts, and the eras/moments copy (`src/data/eras.json`, `src/data/moments.json`).
+
+### IN FLIGHT when this was written (check these first)
+| Work | Owner (agent) | How to tell it finished |
+|---|---|---|
+| Phase 7 song catalogue: `scripts/songs/*` and `src/data/songs/{en,hi,pa,ta,te}.json`, built from the Spotify dataset + MusicBrainz/ListenBrainz | `ai-worker` | The 5 files exist and `npx vitest run src/ai scripts/songs` passes. If the pull was cut off, re-run `npm run songs:pull` (it resumes from its cache), then `npm run songs:build`. |
+| Eras + moments computed in stats (`MemberStats/GroupStats.eras/moments`) | `stats-engine` | `npx vitest run src/stats` is green and `computeStats` fills `eras`/`moments` with arrays. |
+| UI audit fixes: M1 (shader 30 fps cap, pause when hidden/off-screen, static picker tiles, DPR ≤ 1.5 on touch, cheaper halftone, no preserveDrawingBuffer), L6 (pulse), L7 (glass blur), M2/L1 (saved file stores a 70-char snippet, safe filename), and eras/moments in the saved-file validator | `story-ui` | `npx tsc -b` is clean (an earlier error at `src/app/wrappedFile.ts:224/256` means the validator part isn't done) and `npx vitest run src/app` is green. |
+
+### TODO, in order
+1. **H1 (the last failing audit item; fixes "Done when" #3 for big groups).** The instant rules AI runs on the main thread, and twice: once at `src/app/App.tsx` (`computeFallbackAi`, ~line 189) and again inside `runAiWith` (`src/ai/client-core.ts` ~77). That's 1.3 s for 25 members and 2.4 s for 150 in desktop Node, 4-6x more on a phone. Fix:
+   - (a) compute the rules results in the pipeline worker (`buildWrapped` in `src/app/pipeline.worker.ts`) and add them to `BuildResult`;
+   - (b) pass that result into `runAiWith` instead of recomputing;
+   - (c) speed up `sampleVibeEvidence` in `src/ai/vibe.ts` (~74-89) with one `Map<token, hits>` for single-word keywords plus one combined regex for phrases;
+   - (d) fix the stale comment at `src/ai/worker.ts:31` ("defence in depth on top of the CSP");
+   - (e) optional: also wait for consent when `navigator.deviceMemory` ≤ 4 (iOS tabs can be killed with the 118 MB model).
+
+   Agent: `ai-worker` (it also touches src/app). Verify with a 25- and 150-member synthetic chat; the audit's generator is described in section 6.
+2. **Era and moment cards (approved feature).** The data contract is in `src/types.ts` (`Era`, `EraTrait`, `Moment`, `MomentKind`, `GROUP_MOMENT_KINDS`, `MEMBER_MOMENT_KINDS`, `ErasFile`, `MomentsFile`). The copy lives in `src/data/eras.json` (14 traits × 5 savage/5 mild names, plus `withWord` templates using `{word}`) and `src/data/moments.json` (11 kinds × 4 savage/4 mild `{headline, sub}`). Build:
+   - a "Your year in eras" card for the group and for members who have eras (a timeline of 2-4 eras with name, dates, top word, top emoji, top sender);
+   - moment cards ("14 Feb, 2:47am: 600 messages").
+
+   Title-case `{word}` ("The Goa Era"). Fill `{group}` with "the group" or "the chat". Use the roast level for savage/mild. **Trim plain metric cards** so the member story is about 12 cards: fold volume/rank/activity/streak/habits into moment cards. Goal: Wrapped-style moments, not a stats dashboard. Add the cards to `src/ui/story/registry.ts` with `still` support (needed for share export). Agent: `story-ui`.
+3. **Final verification:** `npx tsc -b`, `npx vitest run`, `npm run build`. Then `npm run build && npm run preview` (preview serves the production security headers) and check in a browser: demo chat, both workers run with no CSP errors, the model loads from /models and /ort ("vibes, twins and songs ready"), and share exports a 1080x1920 PNG.
+4. **README:** setup (`npm install`, `npm run fetch-model`), dev/test/build, `songs:pull`/`songs:build`, deploy, privacy summary. `README.md` is still a placeholder.
+5. **Owner/humans:** test on real phones (iOS Safari share sheet, audio, speed on a mid-range Android, model download on mobile data), then deploy (section 8).
+
+### Nice to have (not started)
+- Main bundle is 553 KB min / 180 KB gzip; most of it is React + framer-motion + app code. Try framer-motion `LazyMotion`.
+- "Superlatives inside the group" cards ("You laughed more than 100% of this group").
+- Some old Hinglish roast lines still mention "group" in passing; fine in groups, slightly odd in DMs.
+- Year-first date exports (`2026-03-12`, used in Swedish/Chinese/Japanese locales) aren't supported by the parser.
+
+## 4. Decisions made (not written anywhere else)
+
+- **Node 20.18 locally → Vite 6 + Vitest 3** (Vite 7/8 need Node 20.19+). If you have Node 22, upgrading is possible but not required.
+- **Shared contract** lives in `src/types.ts`. Modules build against it; change it deliberately and update all consumers.
+- **Time convention:** timestamps are floating wall-clock `Date.UTC(...)`, so always use `getUTC*`.
+- **Song catalogue source:** **Last.fm is out** (the owner considers it paid). The catalogue uses the user's Spotify Tracks dataset (`scripts/songs/data/spotify_tracks.csv`, gitignored, ask the owner; Kaggle/HF "spotify-tracks-dataset" by maharshipandya) plus a one-time **MusicBrainz + ListenBrainz** pull (free, no key). **Languages: en, hi, pa, ta, te only.** The pull runs by hand once per release; raw responses are cached in `scripts/songs/raw/` (gitignored), and `npm run songs:build` writes the committed `src/data/songs/*.json`. The app never fetches songs at runtime. The 155 hand-written starter songs live in `scripts/songs/manual.json` and always win duplicates. **Licence:** MusicBrainz tags are CC BY-NC-SA, so the app must stay non-commercial.
+- **Roast boundaries.** Savage is the default; Mild is optional.
+  - Savage allows profanity, Hindi gaalis, crude humour, sexual innuendo and generic God/prayer jokes.
+  - Savage still has no slurs, no graphic sexual content, and nothing demeaning a specific religion, caste, ethnicity, gender identity, sexuality or disability.
+  - Mild is clean and roasts only chat behaviour.
+  - Hinglish lines are **gender-neutral** ("aa gaye", "karte ho"), because the templates are filled with any member's name.
+- **Eras + moments** were approved by the owner as the next feature (to make it feel like Wrapped, not a chat analyzer).
+- **Security headers:** a `<meta>` CSP doesn't cover Web Workers, so `vite.config.ts` also emits `dist/vercel.json` with real headers (CSP incl. `worker-src 'self'`, `frame-ancestors 'none'`, nosniff, `Referrer-Policy: no-referrer`, `Permissions-Policy` with `web-share=(self)`). `vite preview` sends the same headers. If you deploy somewhere other than Vercel, port those headers.
+- **Chat size limit:** 50 MB (`MAX_CHAT_BYTES`); a 40k-message export is 3-6 MB.
+- **Commits:** the owner decides when to commit/deploy. Never commit real chat exports (gitignored patterns: `*.zip`, `_chat.txt`, `WhatsApp Chat*.txt`, `/chats/`).
+
+## 5. Architecture
+
+### Stack
+Vite 6, React 19, TypeScript 5.9, Tailwind 4, framer-motion, Vitest 3. Web Workers run the pipeline and the AI. `@huggingface/transformers` 4 (ONNX Runtime Web, WASM) runs the optional on-device model. `@zip.js/zip.js` reads zips. `html-to-image` exports cards. Fonts are self-hosted via `@fontsource`.
+
+### Commands
 | Task | Command |
 |---|---|
-| Dev server | `npm run dev` (launch config: `.claude/launch.json`) |
-| Tests | `npx vitest run` (361 pass with the model downloaded; without it the 4 real-model tests skip) |
+| Install | `npm install` |
+| AI model (once per checkout, ~129 MB, gitignored) | `npm run fetch-model` |
+| Dev server | `npm run dev` (runs `predev`, which copies ORT wasm to `public/ort/`) |
+| Tests | `npx vitest run` (the real-model tests skip without `public/models`) |
 | Typecheck | `npx tsc -b` |
-| Build | `npm run build` (writes `dist/`, about 29 MB with fonts) |
-| Check CSP locally | `npm run build && npm run preview` |
-| Deploy to production | `npx vercel deploy dist --prod --yes --project chat-wrapped-2026` |
-| Deploy a preview | the same command without `--prod` |
+| Build | `npm run build` (writes `dist/` incl. `vercel.json`) |
+| Preview with production headers | `npm run build && npm run preview` |
+| Song catalogue | `npm run songs:pull` (network, once), then `npm run songs:build` (offline). See `scripts/songs/README.md` |
+| Deploy | `npx vercel deploy dist --prod --yes --project chat-wrapped-2026` |
 
-We deploy the **built `dist` folder** through the CLI. Vercel does not build it, and no git integration is connected.
-
-## Data flow
-
+### Data flow
 ```
 File (.txt/.zip)
   └─ src/app/pipeline.ts ──► pipeline.worker.ts (Web Worker)
         readChatFile → parseChatText → (user: DD/MM?, merge/rename senders) → applySenderMap
-        → selectYear → computeStats (+ titles, roasts) → buildAiInput
+        → selectYear (+ spam filter) → computeStats (+ titles, roasts, eras, moments) → buildAiInput
   ◄── WrappedStats + AiInput (memory only)
-  App.tsx: computeFallbackAi (instant rule results) → Picker
+  App.tsx: computeFallbackAi (instant rule results; see TODO H1) → Picker
         └─ runAi (src/ai/client.ts) ──► src/ai/worker.ts (Web Worker, optional model)
               results replace the rule results when done; Skip / failure / timeout keep the rules
   Picker → Story (src/ui/story/Story.tsx) with GROUP_CARDS | DM_CARDS | memberCards(dm)
+        └─ ShareButton → src/share (lazy chunk) → 1080x1920 PNG → Web Share / download
 ```
 
-## File map
-
+### File map
 | Area | Path | Notes |
 |---|---|---|
-| Shared types | `src/types.ts` | Contract for every module. Timestamps are floating wall-clock `Date.UTC`, so always use `getUTC*`. |
-| Parser | `src/parser/` | `readChatFile` (zip, 50 MB guard), `clean` (invisible chars), `lineFormats` (Android/iPhone headers), `dateOrder` (DD/MM vs MM/DD), `classify` (system/media/deleted/edited), `phone` (masking), `senders` (merge map), `selectYear`, `title`. 152 tests. 40k messages parse in about 0.3 s. |
-| Stats | `src/stats/` | `compute.ts` (all metrics), `activity`, `text` (words, emoji, laughs, swears), `mentions`, `titles` (z-score assignment), `roast` (template fill), `constants.ts` (every threshold). |
-| AI | `src/ai/` | `client.ts`/`client-core.ts` (main-thread runner: never rejects, 90 s stall timeout, always falls back), `worker.ts` (transformers.js, same-origin only), `engine.ts` (model path), `rules.ts` (fallback), `vibe.ts`, `twin.ts`, `songs.ts`, `input.ts` (sampling), `config.ts` (model id, weights, budgets). |
-| Content data | `src/data/` | `titles.json` (21 titles, savage and mild roasts), `vibes.json` (8 vibes plus example sentences), `songs.json` (83 songs). |
-| App shell | `src/app/App.tsx` | Screens, skin, night mode, `meId`, music, AI state. |
-| Screens | `src/ui/screens/` | `Landing` (upload, demo group or DM), `Setup` (DD/MM prompt, merge/rename), `Picker` (style, "which one is you", play tiles, member list), `ThemeToggle`. |
-| Story engine | `src/ui/story/` | `Story.tsx` (player, transitions, tap/hold/keys), `kit.tsx` (motion parts, `RISE`, `useInteract`, `YouTag`), `registry.ts` (card order, field, energy), `types.ts` (`StoryCtx`). |
-| Cards | `src/ui/story/cards/` | `group.tsx`, `member.tsx`, `dm.tsx`, `shared.tsx`. |
-| Story logic (pure, tested) | `src/ui/story/relations.ts`, `duo.ts` | "Your people" and "Where you stand"; DM pair and duo title. |
-| Skins | `src/ui/skins.ts`, `src/index.css` | 4 skins; fonts and type tweaks live in CSS under `[data-skin=…]`. |
-| Shader | `src/ui/shader/Field.tsx` | One WebGL fragment shader, 4 modes, pointer-reactive. |
-| Audio | `src/ui/audio/` | `music.ts` (Web Audio scheduler, the story clock), `tracks.ts` (one procedural track per skin), SFX. |
-| Demo | `src/ui/demo.ts` | Made-up Hinglish group and DM, run through the real pipeline. |
-| Build config | `vite.config.ts` | Injects the CSP meta tag at build time. |
-| Scripts | `scripts/fetch-model.mjs`, `scripts/copy-ort.mjs` | See "AI model" below. |
+| Shared types | `src/types.ts` | Contract for every module. |
+| Parser | `src/parser/` | `readChatFile` (zip, only the chat entry is decompressed, 50 MB guard), `clean`, `lineFormats`, `dateOrder`, `classify`, `phone` (masking), `senders` (merge map), `selectYear`, `spam`, `title`. |
+| Stats | `src/stats/` | `compute.ts` (all metrics), `activity`, `text`, `mentions`, `titles` (z-score assignment + thresholds), `roast`, `format`, `constants.ts`, eras/moments modules (IN FLIGHT). Word lists: `stopwords.ts`, `swears.ts`. |
+| AI | `src/ai/` | `client.ts`/`client-core.ts` (main-thread runner: never rejects, 90 s stall timeout), `worker.ts`, `engine.ts`, `rules.ts` (fallback), `vibe.ts`, `twin.ts`, `songs.ts` (the single song loader + scorer: tags + mood + language), `input.ts`, `config.ts`. |
+| Content | `src/data/` | `titles.json` (21 titles), `vibes.json` (8 vibes), `eras.json`, `moments.json`, `songs/<lang>.json` (generated). |
+| Song scripts | `scripts/songs/` | `pull.mjs`, `build.mjs`, `lib.mjs`, `manual.json`, README. `data/` and `raw/` are gitignored. |
+| App shell | `src/app/App.tsx`, `pipeline*.ts`, `wrappedFile.ts` | Screens, skin, night mode, `meId`, music, AI state, saved file. |
+| Screens | `src/ui/screens/` | Landing (upload, demo group/DM), Setup (DD/MM, merge/rename, roast level, show-text toggle), Picker, ThemeToggle. |
+| Story | `src/ui/story/` | `Story.tsx` (player), `kit.tsx`, `registry.ts` (card order), `types.ts` (`StoryCtx`), `cards/{group,member,dm,shared}.tsx`, `relations.ts`, `duo.ts`. |
+| Share | `src/share/` | `ShareButton.tsx` (light), lazy `exportCard.tsx` (off-screen `still` render, WebGL snapshot `field.ts`, `fonts.ts`), `filename.ts`, `deliver.ts`. |
+| Look | `src/ui/skins.ts`, `src/index.css`, `src/ui/shader/Field.tsx`, `src/ui/audio/` | 4 skins, one WebGL shader, procedural soundtrack = the story clock. |
+| Build | `vite.config.ts` | CSP meta + `vercel.json` headers + drops the unused ORT asyncify wasm. |
 
-## Skins
+### Stories
+- **Group (`GROUP_CARDS`, 12)**: intro, totals, leaderboard, activity, top duo, two awards cards, words, vibe, anthem, drumroll, titles.
+- **Member (`memberCards(dm)`, 15)**: intro, volume, rank, activity, streak, habits, words, vibe, Text Twin, "Your people", "Where you stand", song, drumroll, title, summary. TODO 2 trims these to about 12 using moments.
+- **DM (`DM_CARDS`, 12)**: used when exactly 2 members are left after the year filter.
+- **"Which one is you?"** (`meId`) is React state only, never persisted.
 
-You pick the style once, on the picker, and it is locked for the whole story: no switcher or theme toggle inside a story.
+### Skins, audio, shader
+- Skins: Riso, Orbit, Swiss, Ember. You pick one on the picker and it's locked for the whole story. Light/dark is saved in localStorage (UI only, no chat data).
+- The AudioContext clock drives card timing: cards last N bars, and manual navigation lands on beat. Mobile needs a user gesture before audio starts.
 
-| Skin | Shader mode | Display font | Light/Dark | Transition |
-|---|---|---|---|---|
-| Riso | halftone | Bricolage Grotesque | both (Riso Night) | riso slide |
-| Orbit | orbit (light rings) | Unbounded 520, zoom 0.84 | dark only | orbit |
-| Swiss | glow (`bloom()`: violet bloom on a 4-column grid) | Inter Tight throughout | both (Swiss Night) | x push 100% |
-| Ember | mist (misty horizon) | Fraunces Variable (SOFT 40; accent italic SOFT 100 / WONK 1) | dark only | clip wipe |
+### AI model
+- `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8), served from the site's own `/models/` and `/ort/`.
+- The worker sets transformers.js `remoteHost` to its own origin (a URL `localModelPath` breaks tokenizer loading in 4.x).
+- The model downloads on demand after stats, shows progress and Skip, and waits for a "Get it" tap on phones, mobile data or data saver.
+- Any failure falls back to the rules results.
 
-- `resolveSkin(id, night)` gives the active palette.
-- Each skin also has its own `RISE` entrance (`kit.tsx`) and its own track (`tracks.ts`).
-- The light/dark preference is the only thing saved in localStorage, and it holds no chat data.
+### Saved Wrapped file
+- `src/app/wrappedFile.ts` serialises stats + AI results with opaque member ids (`m0`, `m1`…). It holds no AiInput samples, no `meId`, and the first message only as the 70-char card snippet when "Show message text" is on (M2, IN FLIGHT).
+- Import is strict: 2 MB cap, unknown keys rejected, song links must be `https://open.spotify.com/search/…`.
 
-## Audio and sync
+## 6. Phase 6 audit (2026-12-08)
 
-- The AudioContext clock drives the story: each card lasts N bars, and card ends land on bar lines.
-- `Music.plan(at, energy, fx, clear)` schedules changes, which are applied in `playStep`.
-- `Music.nextCue()` returns the next beat that is not yet queued. `goTo` and the first card start there, so manual navigation stays on beat.
-- Auto-advance only re-plans when `clear` is set. Planning twice used to land one 16th late.
-- Mobile needs a user gesture before audio can start. `startMusic` is called inside click handlers.
-- Verified: plan timing is exact in the browser. **Not verified: real audio on a phone.**
+The audit passed on privacy and Done-when #1, #2, #4, #5 and #6 (Hinglish vibes 8/8 correct with rules and with the real model). Done-when #3 failed for groups of 25+ (H1).
 
-## Stories
+**Pipeline timings for 40k messages in desktop Node:** worker total about 0.3-0.6 s; rules AI 0.35 s for 8 members, 1.3 s for 25, 2.4 s for 150.
 
-**Group (`GROUP_CARDS`, 12 cards)**: intro, totals, leaderboard (keeps the viewer's row, with a YOU tag), activity, top duo, two awards cards, words, vibe, song (`AnthemCard`), build, and titles (with YOU tag).
+**Fixed:**
+- H2: header CSP for workers + `vercel.json`.
+- L2: unused 27 MB wasm dropped.
+- L3: export code lazy.
+- L4: `worker-src 'self'`.
+- L5: 50 MB guard.
+- L8: exports gitignored.
 
-**Member (`memberCards(dm)`, 15 cards)**: intro, volume, rank, activity, streak, habits, words, vibe, Text Twin, "Your people" (PeopleCard), "Where you stand" (StandCard), song, build, title, and summary.
+**In flight:** M1, M2, L1, L6, L7. **TODO:** H1.
 
-**DM (`DM_CARDS`, 12 cards)**: used when `stats.members.length === 2`. The cards are: intro "You & X", the message split, who texts first and who gets the last word, activity, reply speed, late nights, signature emojis and shared words, vibe, "Your song", build, duo title, and summary.
+**Synthetic test exports:** generate them with `src/parser/__fixtures__/generate.ts`. Never use real chats.
 
-In a DM, member stories drop rank, twin, people and stand. `groupName()` returns "the chat".
+## 7. Working with the agents
 
-**"Which one is you?"** is optional. It is React state only (`meId`): it is never persisted, and it is cleared on start-over and on every rebuild. It reorders the DM pair (viewer first, "You" wording), adds the "Your Wrapped" tile and the YOU tags, and is the input to `relationsFor`.
+Specialist agent definitions are in `.claude/agents/`. Use them through Claude Code's Agent tool, with one agent per area:
+- `parser-engineer`: `src/parser`
+- `stats-engine`: `src/stats`
+- `roast-writer`: `src/data` content and word lists; has no Bash, so validate its JSON with node
+- `ai-worker`: `src/ai`, song scripts
+- `story-ui`: `src/ui`, `src/app`
+- `share-cards`: `src/share`
+- `privacy-perf-auditor`: read-only
 
-## AI model (deployed 2026-12-08)
+Tips that saved time:
+- Give each agent the exact files it owns, tell it what others are editing at the same time, and forbid `npm install` while agents run in parallel.
+- To save usage, set `model: sonnet` in an agent's frontmatter for mechanical work (content, scripts, audits).
+- After each agent finishes, run `npx tsc -b && npx vitest run` yourself.
+- **Update this file's section 3 whenever a task finishes.**
 
-The model `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8) is live and served from the site itself.
+## 8. Deploys and rollback
 
-**Fresh checkout setup** (both folders are gitignored):
-1. `npm run fetch-model` downloads about 129 MB into `public/models/`. The ONNX file alone is 118 MB.
-2. `npm run build` runs `prebuild`, which copies the ONNX Runtime WASM (14 MB) into `public/ort/`. `npm run dev` does the same through `predev`.
-3. Deploy. `dist` is about 172 MB, and Vercel accepted the 118 MB file on this plan.
+Deploys are CLI uploads of the built `dist/` (no git integration). Production history (newest last): `gk9bbl231` (first build with the AI model), `ds4dd756q` (+ spam filter), `7i6sj6ll6` (+ saved file, tap-to-start on phones), `a45f53dpl` (+ save checks its own file; current live). Roll back with `npx vercel rollback <deployment-url>`, or use the dashboard → Promote to Production. **Don't deploy while section 3 has IN FLIGHT items unverified.** A fresh deploy also needs `public/models` (run `npm run fetch-model`).
 
-Timings on desktop: about 11 s to download, about 25 s to run for the 8-person demo.
+## 9. Git state
 
-**Worker fix:** transformers.js 4.x checks that `tokenizer_config.json` exists only in the cache, on a filesystem path, or at the remote host. With a URL `localModelPath` the tokenizer looked missing (`tokenizer_class` of undefined) and the site fell back to rules. The worker now sets `allowRemoteModels = true`, `remoteHost = <own origin>/models/` and `remotePathTemplate = '{model}/'`. `sameOriginFetch` and the CSP still block every other origin. Node tests didn't catch this because they load from a disk path; only a browser run shows it.
+- `main`: Build 1 + PR #1 (teammate's UI/AI).
+- This session's work (share cards, content, audit fixes, eras/moments, song catalogue, this handoff) is committed on a separate branch and pushed for review/merge. Check `git branch -a`, and `git log --oneline main..<branch>`.
 
-How it behaves for a visitor:
-- The model downloads on demand, in a worker, after the stats are ready. It comes from the site's own domain, and the browser caches it in the Cache API (`MODEL_CACHE_NAME`).
-- The visitor sees progress and a Skip button. Rule results show instantly and the model results replace them when done.
-- A 404, CSP block, failure, or 90 s stall falls back to rules silently.
+## 10. If the last session was cut off
 
-## Saved Wrapped file (instant sharing, no server)
+1. `git status` and `npx tsc -b` show what's half-done.
+2. For each IN FLIGHT row in section 3, run its check. If it fails, re-dispatch that row's agent with: "finish <task>; your previous run was cut off; read the existing files first".
+3. Songs: if `src/data/songs/*.json` is missing, the app has **no songs** (the starter list moved to `scripts/songs/manual.json`). Run `npm run songs:build`, which works offline from the cached `raw/` and the CSV. Without the CSV, ask the owner for it, or temporarily copy `scripts/songs/manual.json` to `src/data/songs/manual.json`.
 
-Lets friends see a finished Wrapped without the chat export or the AI wait.
+## 11. Gotchas
 
-- **Create:** after the AI finishes (or when it's waiting for a tap on a phone), the picker shows **Save file**. It downloads `wrapped-2026-<chat>.json` (about 20 KB for the demo). The creator posts it in the group, which is already end-to-end encrypted.
-- **Open:** friends drop or choose that `.json` on the landing page. It goes straight to the picker with the AI results ready. No model download, no chat export, nothing stored.
-- **Code:** `src/app/wrappedFile.ts` (`serializeWrapped`, `parseWrapped`, `wrappedFileName`), wired in `App.tsx` (`saveWrapped`, `openWrapped`), with a Save button in `Picker.tsx`. Tests: `src/app/wrappedFile.test.ts`.
-- **What's in the file:** `ChatMeta`, `WrappedStats`, `AiResults`, roast level, and the show-text flag.
-  - Member ids become `m0`, `m1`… everywhere they're referenced. An unsaved contact's id is their raw phone number; names are already masked.
-  - **Never in the file:** `AiInput` (sampled message text), `meId` (each friend picks themselves), and first-message text unless "Show message text" was on.
-- **Import is a trust boundary:**
-  - 2 MB cap, plus a format and version check.
-  - A strict validator rebuilds every object from known keys and rejects the whole file on any unknown key, wrong type, out-of-range number, wrong array length, or dangling member reference.
-  - Song links must be `https://open.spotify.com/search/…`, so a crafted `javascript:` href is rejected.
-- **Not built (deliberately):** hosting a per-chat file on the site, or a share link carrying the data. Both would put chat-derived data on a server or in URLs, which breaks the PRD's privacy rules.
-- **Possible next step:** optional passphrase encryption of the file (WebCrypto AES-GCM + PBKDF2). Not built: it adds friction, and the file already travels inside an encrypted chat.
-
-## Model download on phones
-
-`modelNeedsConsent()` (`src/ai/client.ts`) makes the 130 MB download wait for a "Get it" tap when any of these is true:
-- data saver is on;
-- the connection is cellular, 2G or 3G;
-- it's a touch device with no network info. iOS has no Network Information API, so iPhones always ask.
-
-It never asks when the model is already cached, and wifi or ethernet always auto-starts. The quick rules results show either way.
-
-## Spam filter
-
-- `src/parser/spam.ts` (`dropSpamRuns`, run from `selectYear`): more than 30 identical text messages in a row from one sender collapse to the first one. Case, spacing and U+FE0F are ignored. Another sender, different text or media ends the run. Media is never collapsed. Every count downstream (messages, rank, bursts, setup screen, AI samples) sees the filtered list.
-- `src/stats/compute.ts` (`SPAM_REPEAT_MAX` in `constants.ts`): a word or emoji repeated more than 30 times inside one message counts once for that message.
-
-## Deploys and rollback
-
-Every deploy is a full build upload, so going back is a Vercel rollback, not git (nothing is committed). Production deployments, newest last:
-- `chat-wrapped-2026-gk9bbl231-…`: first build with the AI model.
-- `chat-wrapped-2026-ds4dd756q-…`: model plus spam filter.
-- `chat-wrapped-2026-7i6sj6ll6-…`: plus the saved Wrapped file and the tap-to-start model on phones.
-- `chat-wrapped-2026-a45f53dpl-…`: plus Save checks its own file before downloading (current).
-
-To go back: `npx vercel rollback <deployment-url>`, or Vercel dashboard → Deployments → "Promote to Production" on an older one. List them with `npx vercel ls chat-wrapped-2026`.
-
-## Privacy rules (do not break)
-
-- CSP: `default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:`. Fonts, model and runtime are all same-origin. The AI worker also refuses cross-origin fetches itself.
-- No chat data in localStorage, IndexedDB, URLs, or logs. Error messages never contain chat text.
-- Phone numbers are masked for display; the raw number stays only as an in-memory id so merges work.
-- No Spotify logo or branding. A plain Spotify search link is allowed.
-
-## Known gaps
-
-- Some `titles.json` roasts say "the group" even in DMs.
-- A group where only two people ever texted gets the DM story (detection is "exactly 2 members after the year filter").
-- Not verified on real devices: audio, phone performance, model run time on a phone (desktop about 25 s for 8 people).
-- `README.md` is a placeholder ("hii").
-- The perf test can fail under heavy CPU load. Rerun before assuming a regression.
-
-## Remaining PRD phases
-
-1. **Phase 4, share cards**: export any card at 1080x1920 PNG (html-to-image, off-screen `still` render), Web Share API with a download fallback, filename `wrapped-2026-<name>-<card>.png`, and respect the message-text privacy toggle. The cards already accept `still`.
-2. **Phase 6, audit**: run the `privacy-perf-auditor` agent (read-only report), then fix.
-3. **Phase 7, song catalogue**: build per-language `src/data/songs/<lang>.json` from the user's dataset plus a Last.fm/MusicBrainz pull. Needs a `LASTFM_API_KEY` and the language list. The loader in `src/ai/songs.ts` is already built for it.
-4. **README**: run and deploy steps, plus screenshots of each skin.
-
-## Gotchas
-
-- The Write/Edit tools and bash heredocs turn `\uXXXX` into literal invisible characters. Use `\u{XXXX}` with the regex `u` flag and keep sources ASCII.
-- Background browser tabs throttle `requestAnimationFrame`, and the story clock stalls with it. Test with the tab in front.
-- Editing `main.tsx` reloads the page during dev and kills in-progress runs.
-- Synthetic taps: `useInteract` uses capture-phase window listeners for pointerup/cancel, so a story never stays paused.
-- GLSL: don't name a local the same as a function (`glow` vs `bloom()`).
+- The Write/Edit tools and bash heredocs in Claude Code on Windows turn `\uXXXX` into literal invisible characters and `\\` into `\`. Use `\u{XXXX}` with the regex `u` flag and keep sources ASCII.
+- Background tabs throttle `requestAnimationFrame`, and the story clock stalls with it, so test with the tab in front.
+- Editing `main.tsx` reloads the page in dev and kills in-progress runs.
+- The perf tests can fail under heavy CPU load; rerun before assuming a regression.
+- GLSL: don't name a local variable the same as a function (`glow` vs `bloom()`).
+- On iOS the share sheet needs the tap's user activation, so the export chunk is prefetched when a story opens.
