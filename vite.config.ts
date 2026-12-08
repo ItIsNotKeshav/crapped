@@ -38,9 +38,13 @@ function cspPlugin(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), cspPlugin()],
   worker: { format: 'es' },
+  // deps only reached from workers: pre-bundle them so dev doesn't reload mid-flow
+  optimizeDeps: { include: ['@zip.js/zip.js', '@huggingface/transformers'] },
   build: { target: 'es2022' },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    // ad-hoc model probes; need the downloaded model (npm run fetch-model)
+    exclude: ['**/node_modules/**', 'src/**/__scratch__/**'],
   },
 });

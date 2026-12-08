@@ -19,5 +19,6 @@
     "noUncheckedIndexedAccess": true,
     "types": ["vite/client", "vitest/globals"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/**/__scratch__/**"]
 }

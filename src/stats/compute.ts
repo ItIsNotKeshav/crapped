@@ -10,6 +10,7 @@ import type {
 } from '../types';
 import { DayTracker } from './activity';
 import {
+  SPAM_REPEAT_MAX,
   BURST_MIN,
   DAY_MS,
   ELIGIBLE_MIN_MESSAGES,
@@ -222,14 +223,25 @@ export function computeStats(chat: ParsedChat, opts: ComputeOptions = {}): Wrapp
   // current text accumulator target (avoids allocating closures per message)
   let cur: MemberAcc | null = null;
   const onMention = (key: string) => inc(cur!.mentionKeys, key);
-  const onToken = (tok: string) => {
-    cur!.words++;
-    inc(cur!.tokens, tok);
-  };
-  const onEmoji = (e: string) => {
-    cur!.emojiCount++;
-    inc(cur!.emojis, e);
-    if (LAUGH_EMOJIS.has(e)) cur!.laughEmojis++;
+  // Per-message counts (reused), flushed with the SPAM_REPEAT_MAX cap.
+  const msgTokens = new Map<string, number>();
+  const msgEmojis = new Map<string, number>();
+  const onToken = (tok: string) => inc(msgTokens, tok);
+  const onEmoji = (e: string) => inc(msgEmojis, e);
+  const flushMessage = (a: MemberAcc) => {
+    for (const [tok, c] of msgTokens) {
+      const n = c > SPAM_REPEAT_MAX ? 1 : c;
+      a.words += n;
+      inc(a.tokens, tok, n);
+    }
+    for (const [e, c] of msgEmojis) {
+      const n = c > SPAM_REPEAT_MAX ? 1 : c;
+      a.emojiCount += n;
+      inc(a.emojis, e, n);
+      if (LAUGH_EMOJIS.has(e)) a.laughEmojis += n;
+    }
+    msgTokens.clear();
+    msgEmojis.clear();
   };
 
   for (let i = 0; i < messages.length; i++) {
@@ -308,6 +320,7 @@ export function computeStats(chat: ParsedChat, opts: ComputeOptions = {}): Wrapp
         if (sc.hasQuestion) a.questionMsgs++;
         forEachToken(clean, onToken);
         forEachEmoji(clean, onEmoji);
+        flushMessage(a);
         cur = null;
       }
     }

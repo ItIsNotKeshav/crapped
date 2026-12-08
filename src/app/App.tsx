@@ -1,9 +1,347 @@
-// Placeholder shell. The story-ui agent replaces this in phase 3.
+/**
+ * Screen flow: landing -> (loading) -> setup -> (building) -> picker -> story.
+ * Chat data lives only in this component's memory and the pipeline worker; nothing is persisted.
+ */
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { computeFallbackAi, modelNeedsConsent, runAi } from '../ai/client';
+import titlesJson from '../data/titles.json';
+import vibesJson from '../data/vibes.json';
+import type { AiStatus, DateOrder, RoastLevel, TitlesFile, VibesFile } from '../types';
+import { Music } from '../ui/audio/music';
+import { demoDmFile, demoFile } from '../ui/demo';
+import { firstName } from '../ui/format';
+import { Landing } from '../ui/screens/Landing';
+import { Picker } from '../ui/screens/Picker';
+import { Progress, Setup } from '../ui/screens/Setup';
+import { SKINS, resolveSkin, type SkinId } from '../ui/skins';
+import { Story } from '../ui/story/Story';
+import { isDm } from '../ui/story/duo';
+import { DM_CARDS, GROUP_CARDS, memberCards } from '../ui/story/registry';
+import type { StoryAi, StoryCtx } from '../ui/story/types';
+import { PipelineClient, asPipelineError } from './pipeline';
+import type { BuildResult, ParseSummary, PipelineStage } from './protocol';
+import { NO_EDITS, buildSenderMap, senderEditsReducer } from './senderEdits';
+import { WrappedFileError, WRAPPED_MAX_BYTES, parseWrapped, serializeWrapped, wrappedFileName } from './wrappedFile';
+
+const TITLES = titlesJson as unknown as TitlesFile;
+const VIBES = vibesJson as unknown as VibesFile;
+
+function initialNight(): boolean {
+  try {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'dark' || saved === 'light') return saved === 'dark';
+  } catch {
+    /* ignore */
+  }
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
+}
+
+type Screen =
+  | { name: 'landing' }
+  | { name: 'loading' }
+  | { name: 'setup' }
+  | { name: 'building' }
+  | { name: 'picker' }
+  | { name: 'story'; who: 'group' | string };
+
+function aiFromStatus(prev: StoryAi, s: AiStatus): StoryAi {
+  switch (s.state) {
+    case 'downloading':
+      return { ...prev, phase: 'downloading', progress: s.progress };
+    case 'running':
+      return { ...prev, phase: 'running', progress: s.progress };
+    case 'done':
+      return { results: s.results, phase: 'done', progress: 1 };
+    case 'skipped':
+      return { results: s.results, phase: 'skipped', progress: 1 };
+    case 'failed':
+      return { results: s.results, phase: 'failed', progress: 1 };
+    default:
+      return prev;
+  }
+}
+
 export default function App() {
-  return (
-    <main className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-5xl font-black tracking-tight">Chat Wrapped 2026</h1>
-      <p className="text-lg opacity-70">Your chat stays on your device.</p>
-    </main>
-  );
+  const client = useRef<PipelineClient | null>(null);
+  const aiAbort = useRef<AbortController | null>(null);
+  const music = useRef<Music | null>(null);
+
+  const [screen, setScreen] = useState<Screen>({ name: 'landing' });
+  const [stage, setStage] = useState<PipelineStage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<ParseSummary | null>(null);
+  const [edits, dispatch] = useReducer(senderEditsReducer, NO_EDITS);
+  const [roastLevel, setRoastLevel] = useState<RoastLevel>('savage');
+  const [showText, setShowText] = useState(false);
+  const [result, setResult] = useState<BuildResult | null>(null);
+  const [ai, setAi] = useState<StoryAi>({ results: null, phase: 'waiting', progress: 0 });
+  const [skin, setSkin] = useState<SkinId>('riso');
+  const [muted, setMuted] = useState(false);
+  const [night, setNight] = useState(initialNight);
+  // Which member the viewer is. Derived from chat names, so it lives in memory only: never
+  // persisted, and cleared whenever the member list can change (start over, rebuild).
+  const [meId, setMeId] = useState<string | null>(null);
+  // The model download waits for a tap on phones / mobile data (see modelNeedsConsent).
+  const [askAi, setAskAi] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Theme is a UI preference only (no chat data), so it may persist.
+  useEffect(() => {
+    document.documentElement.dataset.theme = night ? 'dark' : 'light';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', night ? '#07080b' : '#f4f0e6');
+    try {
+      localStorage.setItem('theme', night ? 'dark' : 'light');
+    } catch {
+      /* storage blocked: fine */
+    }
+  }, [night]);
+
+  const stopMusic = () => {
+    music.current?.stop();
+    music.current = null;
+  };
+
+  const reset = useCallback(() => {
+    aiAbort.current?.abort();
+    aiAbort.current = null;
+    client.current?.terminate();
+    client.current = null;
+    stopMusic();
+    setSummary(null);
+    setResult(null);
+    setMeId(null);
+    dispatch({ type: 'reset' });
+    setAi({ results: null, phase: 'waiting', progress: 0 });
+    setScreen({ name: 'landing' });
+  }, []);
+
+  useEffect(() => () => reset(), [reset]);
+
+  /** A saved Wrapped (.json): validated, then straight to the picker. Nothing is stored. */
+  const openWrapped = async (file: File) => {
+    setError(null);
+    if (!music.current) startMusic(skin);
+    try {
+      if (file.size > WRAPPED_MAX_BYTES) throw new WrappedFileError();
+      const w = parseWrapped(await file.text());
+      aiAbort.current?.abort();
+      client.current?.terminate();
+      client.current = null;
+      setSummary(null);
+      setMeId(null);
+      setRoastLevel(w.roastLevel);
+      setShowText(w.showText);
+      setResult({ meta: w.meta, stats: w.stats, aiInput: { year: w.stats.year, members: [] }, timings: { mergeMs: 0, statsMs: 0, aiInputMs: 0, totalMs: 0 } });
+      setAi({ results: w.ai, phase: 'done', progress: 1 });
+      setAskAi(false);
+      setScreen({ name: 'picker' });
+    } catch (err) {
+      setError(err instanceof WrappedFileError ? err.message : new WrappedFileError().message);
+      setScreen({ name: 'landing' });
+    }
+  };
+
+  const load = async (file: File) => {
+    if (/\.json$/i.test(file.name) || file.type === 'application/json') return openWrapped(file);
+    setError(null);
+    // the drop/click that brought the file in unlocks audio: start the quiet lobby bed
+    if (!music.current) startMusic(skin);
+    client.current?.terminate();
+    const c = new PipelineClient();
+    client.current = c;
+    setStage(null);
+    setScreen({ name: 'loading' });
+    try {
+      const s = await c.load(file, setStage);
+      dispatch({ type: 'sync', ids: s.preview.senders.map((x) => x.id) });
+      setSummary(s);
+      setScreen({ name: 'setup' });
+    } catch (err) {
+      setError(asPipelineError(err).message);
+      setScreen({ name: 'landing' });
+    }
+  };
+
+  const reparse = async (order: DateOrder) => {
+    const c = client.current;
+    if (!c || summary?.dateOrder === order) return;
+    try {
+      const s = await c.reparse(order);
+      dispatch({ type: 'sync', ids: s.preview.senders.map((x) => x.id) });
+      setSummary(s);
+    } catch (err) {
+      setError(asPipelineError(err).message);
+    }
+  };
+
+  const build = async () => {
+    const c = client.current;
+    if (!c || !summary) return;
+    if (!music.current) startMusic(skin);
+    music.current?.fx('whoosh');
+    setStage(null);
+    setMeId(null);
+    setScreen({ name: 'building' });
+    try {
+      const r = await c.build(buildSenderMap(summary.preview.senders, edits), summary.preview.year, setStage);
+      setResult(r);
+      // instant rule-based results first, then the on-device model in the background
+      const [fallback, ask] = await Promise.all([computeFallbackAi(r.aiInput), modelNeedsConsent()]);
+      setAi({ results: fallback, phase: 'waiting', progress: 0 });
+      setAskAi(ask);
+      setScreen({ name: 'picker' });
+      if (!ask) startModel(r);
+    } catch (err) {
+      setError(asPipelineError(err).message);
+      setScreen({ name: 'setup' });
+    }
+  };
+
+  function startModel(r: BuildResult) {
+    aiAbort.current?.abort();
+    const ctrl = new AbortController();
+    aiAbort.current = ctrl;
+    setAskAi(false);
+    void runAi(r.aiInput, { signal: ctrl.signal, onStatus: (st) => setAi((prev) => aiFromStatus(prev, st)) });
+  }
+
+  /**
+   * Called inside click handlers so mobile browsers allow audio. Outside a story the track
+   * idles at energy 0 (pads and soft hats) as a lobby bed for setup and the picker.
+   */
+  function startMusic(id: SkinId) {
+    stopMusic();
+    const m = new Music(SKINS[id].track);
+    m.start(muted);
+    music.current = m;
+  }
+
+  const openStory = (who: 'group' | string) => {
+    startMusic(skin);
+    setScreen({ name: 'story', who });
+  };
+
+  // The style is picked on the picker and stays locked for the whole story.
+  const changeSkin = (id: SkinId) => {
+    setSkin(id);
+    if (screen.name === 'picker') startMusic(id);
+  };
+
+  const changeMute = (m: boolean) => {
+    setMuted(m);
+    music.current?.setMuted(m);
+  };
+
+  /** Downloads the finished Wrapped as a small file (stats + AI results, no messages). */
+  const saveWrapped = () => {
+    if (!result || !ai.results) return;
+    const json = serializeWrapped({ meta: result.meta, stats: result.stats, ai: ai.results, roastLevel, showText });
+    // Never hand out a file that won't open: run the exact bytes through the importer first.
+    try {
+      parseWrapped(json);
+      setSaveError(null);
+    } catch {
+      setSaveError('This Wrapped could not be saved as a file. The story still works here.');
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = wrappedFileName(title, result.stats.year);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const dm = result ? isDm(result.stats) : false;
+  // A DM export is named after the other person, so the shared story is titled with both names.
+  const title = dm && result ? result.stats.members.map((m) => firstName(m.name)).join(' & ') : (summary?.title ?? result?.meta.title ?? 'The group chat');
+
+  const storyCtx = useMemo<StoryCtx | null>(() => {
+    if (!result || screen.name !== 'story') return null;
+    const member = screen.who === 'group' ? null : (result.stats.members.find((m) => m.id === screen.who) ?? null);
+    const sk = resolveSkin(skin, night);
+    return {
+      kind: member ? 'member' : isDm(result.stats) ? 'dm' : 'group',
+      meta: result.meta,
+      stats: result.stats,
+      member,
+      ai,
+      titles: TITLES,
+      vibes: VIBES,
+      roastLevel,
+      showText,
+      skin: sk,
+      beat: 60 / sk.track.bpm,
+      meId,
+    };
+  }, [result, screen, skin, night, ai, roastLevel, showText, meId]);
+
+  switch (screen.name) {
+    case 'landing':
+      return <Landing onFile={load} onDemo={() => void load(demoFile())} onDemoDm={() => void load(demoDmFile())} error={error} night={night} onNight={setNight} />;
+    case 'loading':
+      return <Progress stage={stage} />;
+    case 'building':
+      return <Progress stage={stage} />;
+    case 'setup':
+      return summary ? (
+        <Setup
+          summary={summary}
+          edits={edits}
+          dispatch={dispatch}
+          roastLevel={roastLevel}
+          onRoastLevel={setRoastLevel}
+          showText={showText}
+          onShowText={setShowText}
+          onDateOrder={(o) => void reparse(o)}
+          onBuild={() => void build()}
+          onBack={reset}
+          night={night}
+          onNight={setNight}
+        />
+      ) : null;
+    case 'picker':
+      return result ? (
+        <Picker
+          title={title}
+          stats={result.stats}
+          skin={skin}
+          onSkin={changeSkin}
+          muted={muted}
+          onMute={changeMute}
+          night={night}
+          onNight={setNight}
+          dm={dm}
+          meId={meId}
+          onMe={setMeId}
+          ai={ai}
+          onSkipAi={() => aiAbort.current?.abort()}
+          askAi={askAi}
+          onStartAi={() => startModel(result)}
+          onSave={saveWrapped}
+          saveError={saveError}
+          onOpen={openStory}
+          onBack={reset}
+        />
+      ) : null;
+    case 'story':
+      return storyCtx && music.current ? (
+        <Story
+          key={`${screen.who}-${skin}`}
+          title={storyCtx.member ? storyCtx.member.name : title}
+          cards={storyCtx.member ? memberCards(dm) : dm ? DM_CARDS : GROUP_CARDS}
+          ctx={storyCtx}
+          music={music.current}
+          muted={muted}
+          onMute={changeMute}
+          onExit={() => {
+            startMusic(skin);
+            music.current?.fx('whoosh');
+            setScreen({ name: 'picker' });
+          }}
+        />
+      ) : null;
+  }
 }

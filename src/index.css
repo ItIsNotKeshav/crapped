@@ -1,5 +1,32 @@
 @import "tailwindcss";
 
+@theme {
+  --font-display: "Bricolage Grotesque Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* App chrome colours follow the light/dark toggle (html[data-theme]). */
+@theme inline {
+  --color-bg: var(--app-bg);
+  --color-fg: var(--app-fg);
+  --color-hot: var(--app-hot);
+}
+
+:root,
+:root[data-theme="dark"] {
+  --app-bg: #07080b;
+  --app-fg: #f4f6ff;
+  --app-hot: #ff5a3d;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --app-bg: #f4f0e6;
+  --app-fg: #101433;
+  --app-hot: #2f4bff;
+  color-scheme: light;
+}
+
 html,
 body,
 #root {
@@ -8,8 +35,144 @@ body,
 
 body {
   margin: 0;
-  background: #0b0b0f;
-  color: #fff;
+  background: var(--app-bg);
+  color: var(--app-fg);
+  transition: background-color 0.3s, color 0.3s;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.body {
+  font-family: var(--font-sans);
+}
+
+.emoji {
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  line-height: 1;
+}
+
+.accent {
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------------- skins */
+
+/* Riso: ink on paper. Tight, heavy sentence-case grotesk; spec-sheet mono labels. */
+[data-skin="riso"] .display {
+  font-weight: 760;
+  letter-spacing: -0.055em;
+}
+[data-skin="riso"] .chip {
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+[data-skin="riso"] .quote {
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+[data-skin="riso"] {
+  --line: color-mix(in srgb, var(--ink) 16%, transparent) !important;
+}
+
+/* Orbit: light on black. A wide techno face (zoomed down to keep line lengths), soft glow. */
+[data-skin="orbit"] {
+  --font-display: "Unbounded Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
+}
+[data-skin="orbit"] .display {
+  font-weight: 520;
+  letter-spacing: -0.03em;
+  zoom: 0.84;
+}
+[data-skin="orbit"] .display.accent {
+  text-shadow: 0 0 calc(18px + var(--pulse, 0) * 18px) color-mix(in srgb, var(--accent) 55%, transparent);
+}
+[data-skin="orbit"] .chip,
+[data-skin="orbit"] .quote {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 12, 18, 0.55);
+}
+[data-skin="orbit"] {
+  --line: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Swiss: neo-grotesk on a grid. Flush-left, tight, no ornament; labels in the same face. */
+[data-skin="swiss"] {
+  --font-display: "Inter Tight Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Tight Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
+  --line: color-mix(in srgb, var(--ink) 14%, transparent) !important;
+}
+[data-skin="swiss"] .display {
+  font-weight: 640;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+}
+[data-skin="swiss"] .mono {
+  font-weight: 560;
+  letter-spacing: 0.01em !important;
+}
+[data-skin="swiss"] .chip,
+[data-skin="swiss"] .quote {
+  border-radius: 2px !important;
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+}
+
+/* Ember: cinematic, editorial. Fraunces at regular weight with optical sizing and a soft
+   finish; accent words turn italic, extra soft and "wonky", like a film title card. */
+[data-skin="ember"] {
+  --font-display: "Fraunces Variable", "Noto Sans Devanagari Variable", ui-serif, Georgia, serif;
+  --line: rgba(255, 255, 255, 0.14) !important;
+}
+[data-skin="ember"] .display {
+  font-weight: 400;
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 40, "WONK" 0;
+  letter-spacing: -0.043em;
+  line-height: 1;
+}
+[data-skin="ember"] .display.accent {
+  font-style: italic;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  text-shadow: 0 0 calc(24px + var(--pulse, 0) * 16px) color-mix(in srgb, var(--accent) 45%, transparent);
+}
+[data-skin="ember"] .chip,
+[data-skin="ember"] .quote {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(11, 15, 22, 0.5);
+}
+
+.story-frame {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* App screens (landing / setup / picker) */
+.glass {
+  background: color-mix(in srgb, var(--app-bg) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--app-fg) 12%, transparent);
+  backdrop-filter: blur(10px);
+}
+.hairline {
+  border-color: color-mix(in srgb, var(--app-fg) 12%, transparent);
+}
+
+@keyframes slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
 }

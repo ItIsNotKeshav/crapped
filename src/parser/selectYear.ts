@@ -1,5 +1,6 @@
 import type { Message, ParsedChat, RawChat, SenderInfo, YearSelection } from '../types';
 import { countSenders, describeSender, type SenderDescriptor } from './senders';
+import { dropSpamRuns } from './spam';
 
 /**
  * WhatsApp exports only the newest 40,000 messages (without media) or 10,000 (with media).
@@ -42,6 +43,7 @@ export interface SelectYearOptions {
  *   Call again with `{ year: latestYear }` for the fallback; `isFallbackYear` is then true.
  * - `truncatedStart` is set when the file's first message is after 1 Jan 00:00 of the year AND
  *   the file's total message count looks capped (see `looksCapped`).
+ * - Spam floods (more than SPAM_RUN_MAX identical messages in a row) collapse to one (spam.ts).
  * - Senders are recounted within the range; senders with no messages in range are dropped.
  */
 export function selectYear(raw: RawChat, opts: SelectYearOptions = {}): YearSelection {
@@ -80,10 +82,11 @@ export function selectYear(raw: RawChat, opts: SelectYearOptions = {}): YearSele
     return s ? { id, displayName: s.displayName, isPhoneNumber: s.isPhoneNumber } : describeSender(id);
   };
 
+  const kept = dropSpamRuns(messages);
   const chat: ParsedChat = {
-    messages,
+    messages: kept,
     systemEvents: raw.systemEvents.filter((e) => e.ts >= rangeStart && e.ts <= rangeEnd),
-    senders: countSenders(messages, describe),
+    senders: countSenders(kept, describe),
     year,
     rangeStart,
     rangeEnd,

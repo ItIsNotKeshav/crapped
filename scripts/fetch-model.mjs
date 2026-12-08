@@ -2,7 +2,7 @@
 /**
  * Downloads the embedding model used by the in-browser AI (src/ai/worker.ts) into
  * public/models/<model id>/ so the site can serve it from its own origin
- * (CSP connect-src 'self'; the worker sets env.allowRemoteModels = false).
+ * (CSP connect-src 'self'; the worker uses this origin as its only model host).
  *
  *   npm run fetch-model            # download missing files
  *   npm run fetch-model -- --force # re-download everything

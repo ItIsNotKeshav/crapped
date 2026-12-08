@@ -40,6 +40,26 @@ export async function computeFallbackAi(input: AiInput): Promise<AiResults> {
   return safeRulesAi(input, await loadAiContent());
 }
 
+interface NetworkInfo {
+  saveData?: boolean;
+  type?: string;
+  effectiveType?: string;
+}
+
+/**
+ * True when the ~130 MB model download should wait for a tap: data saver, mobile data, a slow
+ * connection, or a touch device with no network info (iOS has no Network Information API).
+ * Never asks when the model is already cached.
+ */
+export async function modelNeedsConsent(): Promise<boolean> {
+  if (await isModelCached()) return false;
+  const c = (navigator as Navigator & { connection?: NetworkInfo }).connection;
+  if (c?.saveData) return true;
+  if (c?.type === 'cellular' || /(^|-)(2g|3g)$/.test(c?.effectiveType ?? '')) return true;
+  if (c?.type === 'wifi' || c?.type === 'ethernet') return false;
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+}
+
 /** True when the model is already in the browser cache (UI can say "no download needed"). */
 export async function isModelCached(): Promise<boolean> {
   try {
