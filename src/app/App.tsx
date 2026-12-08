@@ -16,7 +16,7 @@ import { Progress, Setup } from '../ui/screens/Setup';
 import { SKINS, resolveSkin, type SkinId } from '../ui/skins';
 import { Story } from '../ui/story/Story';
 import { isDm } from '../ui/story/duo';
-import { DM_CARDS, GROUP_CARDS, memberCards } from '../ui/story/registry';
+import { storyCards } from '../ui/story/registry';
 import type { StoryAi, StoryCtx } from '../ui/story/types';
 import { PipelineClient, asPipelineError } from './pipeline';
 import type { BuildResult, ParseSummary, PipelineStage } from './protocol';
@@ -284,6 +284,16 @@ export default function App() {
     };
   }, [result, screen, skin, night, ai, roastLevel, showText, meId]);
 
+  // Which cards a story has depends only on the stats (eras/moments may be missing), not on the
+  // AI results, so the list (and the player's timing) stays stable while the model runs.
+  const storyKind = storyCtx?.kind;
+  const storyMember = storyCtx?.member;
+  const cards = useMemo(
+    () => (storyCtx ? storyCards(storyCtx) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [storyKind, storyMember, result],
+  );
+
   switch (screen.name) {
     case 'landing':
       return <Landing onFile={load} onDemo={() => void load(demoFile())} onDemoDm={() => void load(demoDmFile())} error={error} night={night} onNight={setNight} />;
@@ -337,7 +347,7 @@ export default function App() {
         <Story
           key={`${screen.who}-${skin}`}
           title={storyCtx.member ? storyCtx.member.name : title}
-          cards={storyCtx.member ? memberCards(dm) : dm ? DM_CARDS : GROUP_CARDS}
+          cards={cards}
           ctx={storyCtx}
           music={music.current}
           muted={muted}
