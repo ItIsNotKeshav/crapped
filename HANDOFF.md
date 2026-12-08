@@ -2,7 +2,7 @@
 
 **Start here.** This is the single source of truth for picking the project up on a new machine or in a new Claude Code session. `CLAUDE.md` points here. `BUILD_STATUS.md` is the older chronological log; this file supersedes it.
 
-Last updated: 2026-12-08 ~14:50 IST. Sections marked **IN FLIGHT** describe work that was running when this was written; see "If the last session was cut off".
+Last updated: 2026-12-08 ~15:00 IST. Nothing was in flight at the end of the session; the TODO queue in section 3 is where to continue.
 
 ---
 
@@ -53,12 +53,15 @@ The full spec is `PRD Wrapped 2026.md` in the project root. It is **gitignored o
     - About 1,100 dataset tracks were moved to hi/pa/ta/te by their artist's usual language. A few are wrong: crossover artists like KSHMR and Hanumankind land in `hi`, and Brazilian "BK" landed in `pa`.
     - planner/dry/spammy/nerdy tags are rare outside the manual list.
     - Credit MusicBrainz (tags are CC BY-NC-SA).
-  - Bundle impact not re-measured after the catalogue; check `npm run build` (main chunk was 540 KB / 176 KB gzip before).
+  - Bundle impact: the main chunk is unaffected (songs load lazily); 561.6 KB / 183.6 KB gzip at the end of the session.
 
-### IN FLIGHT when this was written (check these first)
-| Work | Owner (agent) | How to tell it finished |
-|---|---|---|
-| Eras + moments computed in stats (`MemberStats/GroupStats.eras/moments`) | `stats-engine` | `npx vitest run src/stats` is green and `computeStats` fills `eras`/`moments` with arrays. |
+- **Eras + moments data (done 2026-12-08 ~15:00).** `computeStats` always fills `group.eras/moments` and every member's `eras/moments` (arrays, never undefined).
+  - Code: `src/stats/eras.ts` (weekly features → exact DP split into 2-4 eras ≥ 4 weeks, BIC-style choice of k, traits vs the entity's own year, log-odds `topWord` excluding names/stopwords/swears/laughs), `moments.ts`, `log.ts` (compact per-message record, no text), `vibeLexicon.ts` (reads `src/data/vibes.json`). Tunables are exported from `src/stats/index.ts` (`ERA_MIN_WEEKS`, `MEMBER_ERA_MIN_MESSAGES`, `NIGHT_SUMMIT_MIN`, ...).
+  - 130 stats tests; cost +15-80 ms on 40k messages.
+  - **Perf-test margin is thin:** the 40k stats perf test reads 806-848 ms against its 1000 ms limit when the whole suite runs in parallel. Rerun before assuming a regression.
+
+### State at the end of this session (2026-12-08 ~15:00)
+Nothing in flight. `npx tsc -b` clean, `npx vitest run` 495/495 (31 files), `npm run build` OK (main chunk 561.6 KB / 183.6 KB gzip; songs are separate lazy chunks). Everything is committed on branch `handoff-dec8`.
 
 ### TODO, in order
 1. **H1 (the last failing audit item; fixes "Done when" #3 for big groups).** The instant rules AI runs on the main thread, and twice: once at `src/app/App.tsx` (`computeFallbackAi`, ~line 189) and again inside `runAiWith` (`src/ai/client-core.ts` ~77). That's 1.3 s for 25 members and 2.4 s for 150 in desktop Node, 4-6x more on a phone. Fix:

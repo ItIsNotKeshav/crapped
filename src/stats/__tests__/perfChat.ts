@@ -20,9 +20,9 @@ export const SENDERS = [
 const COMMON = [
   'yaar', 'bhai', 'kya', 'scene', 'hai', 'kal', 'aaj', 'chal', 'party', 'the', 'and', 'you', 'what', 'lol',
   'haha', 'hahaha', 'lmao', 'ok', 'okay', 'done', 'sahi', 'mast', 'bc', 'fucking', 'shit', 'pizza', 'match',
-  'क्या', 'है', 'भाई', 'नमस्ते', 'दोस्तों', "don't", "can't", 'abhi', 'nahi', 'haan', 'acha',
+  '\u{915}\u{94D}\u{92F}\u{93E}', '\u{939}\u{948}', '\u{92D}\u{93E}\u{908}', '\u{928}\u{92E}\u{938}\u{94D}\u{924}\u{947}', '\u{926}\u{94B}\u{938}\u{94D}\u{924}\u{94B}\u{902}', "don't", "can't", 'abhi', 'nahi', 'haan', 'acha',
 ];
-const EMOJIS = ['😂', '🤣', '💀', '👍🏽', '❤️', '🔥', '🙏', '👨‍👩‍👧‍👦', '🇮🇳', '😭', '🥲', '✨'];
+const EMOJIS = ['\u{1F602}', '\u{1F923}', '\u{1F480}', '\u{1F44D}\u{1F3FD}', '\u{2764}\u{FE0F}', '\u{1F525}', '\u{1F64F}', '\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}', '\u{1F1EE}\u{1F1F3}', '\u{1F62D}', '\u{1F972}', '\u{2728}'];
 
 /** Deterministic synthetic chat (no real structure over the year) used by the perf test. */
 export function makeChat(n: number) {

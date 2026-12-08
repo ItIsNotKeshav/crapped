@@ -47,7 +47,7 @@ export function seasonsChat() {
     [12, 0, who(d + 2), 'text', 'msg'],
     [15, 0, who(d), 'media', ''],
     [16, 0, who(d + 1), 'media', ''],
-    [17, 0, who(d + 2), 'text', 'msg 🔥'],
+    [17, 0, who(d + 2), 'text', 'msg \u{1F525}'],
   ]);
   return chatFromMessages([...spring, ...summer, ...autumn]);
 }
