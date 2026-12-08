@@ -2,7 +2,7 @@
 
 **Start here.** This is the single source of truth for picking the project up on a new machine or in a new Claude Code session. `CLAUDE.md` points here. `BUILD_STATUS.md` is the older chronological log; this file supersedes it.
 
-Last updated: 2026-12-08 ~14:40 IST. Sections marked **IN FLIGHT** describe work that was running when this was written; see "If the last session was cut off".
+Last updated: 2026-12-08 ~14:50 IST. Sections marked **IN FLIGHT** describe work that was running when this was written; see "If the last session was cut off".
 
 ---
 
@@ -36,6 +36,14 @@ The full spec is `PRD Wrapped 2026.md` in the project root. It is **gitignored o
 ### Done
 - Phases 1-5 and 7, plus extras: 4 skins, a WebGL shader, a procedural soundtrack, DM story, "Which one is you?", saved Wrapped file, spam filter, model consent on phones.
 - Phase 4 share cards (`src/share/**`).
+- **UI audit fixes (done 2026-12-08 ~14:50, verified in headless Chrome on `npm run preview` with the production header CSP).** No CSP violations; the pipeline worker parsed the demo; the AI model ran to "Vibes, twins and songs ready" (46 s, no fallback).
+  - M1 (`Field.tsx`, `Picker.tsx`): 30 fps cap. No drawing while paused, off-screen or in a hidden tab. DPR ≤ 1.5 on touch. Two-pass halftone, about 8x cheaper on the GPU. `preserveDrawingBuffer` removed. The picker's skin tiles are static (`FieldStill`), with 0-1 live contexts (was 5-6).
+  - L6: `--pulse` is written only on Orbit/Ember accent text, quantised. Story style recalc dropped from about 45 to about 5 ms/s.
+  - L7: on touch devices `.glass` uses a solid fill instead of backdrop blur.
+  - M2: the saved file stores exactly the card's 80-grapheme snippet (`src/ui/snippet.ts` is the single source).
+  - L1: saved-file name never contains phone digits.
+  - Saved-file validator supports optional `eras`/`moments` (round trip and old files tested).
+  - 476 tests green at that point. Minor: there is no favicon (`/favicon.ico` 404). Not verified on real phones.
 - Phase 6 audit, with most of its fixes.
 - Content: 155 starter songs, gender-neutral Hinglish roasts, and the eras/moments copy (`src/data/eras.json`, `src/data/moments.json`).
 - **Phase 7 song catalogue (done 2026-12-08 14:40).** 5,300 songs in `src/data/songs/{en,hi,pa,ta,te}.json`: en 2000, hi 1500, pa/ta/te 600 each. 1.2 MB raw, 207 KB gzip, lazy-loaded. Built from the 155 manual songs (they win duplicates and keep their vibe lines), the Spotify dataset, and MusicBrainz/ListenBrainz. The loader globs only `src/data/songs/*.json`. Greedy song assignment was sped up (100 members: 149 ms → 11 ms). `npx vitest run src/ai scripts/songs` passes (141 tests). Details: `scripts/songs/README.md`.
@@ -51,7 +59,6 @@ The full spec is `PRD Wrapped 2026.md` in the project root. It is **gitignored o
 | Work | Owner (agent) | How to tell it finished |
 |---|---|---|
 | Eras + moments computed in stats (`MemberStats/GroupStats.eras/moments`) | `stats-engine` | `npx vitest run src/stats` is green and `computeStats` fills `eras`/`moments` with arrays. |
-| UI audit fixes: M1 (shader 30 fps cap, pause when hidden/off-screen, static picker tiles, DPR ≤ 1.5 on touch, cheaper halftone, no preserveDrawingBuffer), L6 (pulse), L7 (glass blur), M2/L1 (saved file stores a 70-char snippet, safe filename), and eras/moments in the saved-file validator | `story-ui` | `npx tsc -b` is clean (an earlier error at `src/app/wrappedFile.ts:224/256` means the validator part isn't done) and `npx vitest run src/app` is green. |
 
 ### TODO, in order
 1. **H1 (the last failing audit item; fixes "Done when" #3 for big groups).** The instant rules AI runs on the main thread, and twice: once at `src/app/App.tsx` (`computeFallbackAi`, ~line 189) and again inside `runAiWith` (`src/ai/client-core.ts` ~77). That's 1.3 s for 25 members and 2.4 s for 150 in desktop Node, 4-6x more on a phone. Fix:
@@ -175,7 +182,7 @@ The audit passed on privacy and Done-when #1, #2, #4, #5 and #6 (Hinglish vibes 
 - L5: 50 MB guard.
 - L8: exports gitignored.
 
-**In flight:** M1, M2, L1, L6, L7. **TODO:** H1.
+**Also fixed (UI agent):** M1, M2, L1, L6, L7 (see section 3). **TODO:** H1.
 
 **Synthetic test exports:** generate them with `src/parser/__fixtures__/generate.ts`. Never use real chats.
 

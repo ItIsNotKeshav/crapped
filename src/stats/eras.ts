@@ -1,7 +1,7 @@
 import { VIBE_IDS } from '../types';
 import type { Era, EraTrait } from '../types';
 import { NIGHT_END_HOUR } from './constants';
-import { KIND_MEDIA, KIND_TEXT, type MessageLog } from './log';
+import { KIND_MEDIA, KIND_TEXT, OCC_UNIT, type MessageLog } from './log';
 import { compareNames, dayKey, safeDiv } from './util';
 
 /* ------------------------------------------------------------------ */
@@ -85,13 +85,13 @@ export interface EraContext {
   memberNames: readonly string[];
   /** 1 = token id can never be an era word (member names). */
   excludedTokens: Uint8Array;
-  /** Reused per-token / per-emoji scratch (created lazily). */
-  scratch?: EraScratch;
+  /** Reused per-token / per-emoji scratch, sized to the log (see createEraContext). */
+  scratch: EraScratch;
 }
 
 export interface EraEntity {
-  /** Global message indices of this entity (chronological). null = every message (group). */
-  indices: ArrayLike<number> | null;
+  /** Global message indices of this entity (chronological). */
+  indices: Int32Array;
   /** Inclusive day numbers (floor(ts / DAY_MS)) bounding the entity's range. */
   startDay: number;
   endDay: number;
@@ -117,18 +117,27 @@ interface EraScratch {
   emoSeen: Uint8Array;
 }
 
-function getScratch(ctx: EraContext): EraScratch {
-  const T = ctx.log.tokens.length;
-  const E = ctx.log.emojis.length;
-  if (!ctx.scratch) {
-    ctx.scratch = {
+/** Context shared by every computeEras call of one computeStats run (scratch is reused and reset). */
+export function createEraContext(
+  log: MessageLog,
+  memberIds: readonly string[],
+  memberNames: readonly string[],
+  excludedTokens: Uint8Array,
+): EraContext {
+  const T = log.tokens.length;
+  const E = log.emojis.length;
+  return {
+    log,
+    memberIds,
+    memberNames,
+    excludedTokens,
+    scratch: {
       rec: new Int32Array(T * STRIDE * REC),
       tokYear: new Int32Array(T),
       emo: new Int32Array(E * STRIDE),
       emoSeen: new Uint8Array(E),
-    };
-  }
-  return ctx.scratch;
+    },
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -252,7 +261,7 @@ function rankVibes(hits: ArrayLike<number>, text: number, hitsOnly: boolean): Er
 export function computeEras(ctx: EraContext, entity: EraEntity): Era[] {
   const { log } = ctx;
   const indices = entity.indices;
-  const count = indices ? indices.length : log.n;
+  const count = indices.length;
   if (count === 0 || count < (entity.minMessages ?? 1)) return [];
   const { startDay, endDay } = entity;
   const totalDays = endDay - startDay + 1;
@@ -269,7 +278,7 @@ export function computeEras(ctx: EraContext, entity: EraEntity): Era[] {
   const weekOfMsg = new Int32Array(count).fill(-1); // -1 = outside the range
   let inRange = 0;
   for (let k = 0; k < count; k++) {
-    const i = indices ? indices[k]! : k;
+    const i = indices[k]!;
     const d = log.day[i]!;
     if (d < startDay || d > endDay) continue;
     inRange++;
@@ -364,19 +373,18 @@ export function computeEras(ctx: EraContext, entity: EraEntity): Era[] {
   const hours = new Int32Array(K * 24);
   const M = ctx.memberIds.length;
   const senders = entity.group ? new Int32Array(K * M) : null;
-  const sc = getScratch(ctx);
+  const sc = ctx.scratch;
   const touchedTok: number[] = [];
   const touchedEmo: number[] = [];
   const eraTok = new Float64Array(K);
   let allTok = 0;
   const rec = sc.rec;
   const tokYear = sc.tokYear;
-  const occTok = log.occTok;
-  const occCnt = log.occCnt;
+  const occ = log.occ;
   for (let k = 0; k < count; k++) {
     const week = weekOfMsg[k]!;
     if (week < 0) continue;
-    const i = indices ? indices[k]! : k;
+    const i = indices[k]!;
     const e = eraOfWeek[week]!;
     const d1 = log.day[i]! + 1;
     hours[e * 24 + log.hour[i]!]!++;
@@ -384,8 +392,9 @@ export function computeEras(ctx: EraContext, entity: EraEntity): Era[] {
     if (senders) senders[e * M + s1 - 1]!++;
     let msgTok = 0;
     for (let o = log.occStart[i]!, end = log.occStart[i + 1]!; o < end; o++) {
-      const tok = occTok[o]!;
-      const c = occCnt[o]!;
+      const packed = occ[o]!;
+      const c = packed % OCC_UNIT;
+      const tok = (packed - c) / OCC_UNIT;
       const r = (tok * STRIDE + e) * REC;
       if (tokYear[tok] === 0) touchedTok.push(tok);
       tokYear[tok]! += c;
@@ -402,12 +411,14 @@ export function computeEras(ctx: EraContext, entity: EraEntity): Era[] {
     eraTok[e]! += msgTok;
     allTok += msgTok;
     for (let o = log.emoStart[i]!, end = log.emoStart[i + 1]!; o < end; o++) {
-      const id = log.emoId[o]!;
+      const packed = log.emo[o]!;
+      const ec = packed % OCC_UNIT;
+      const id = (packed - ec) / OCC_UNIT;
       if (!sc.emoSeen[id]) {
         sc.emoSeen[id] = 1;
         touchedEmo.push(id);
       }
-      sc.emo[id * STRIDE + e]! += log.emoCnt[o]!;
+      sc.emo[id * STRIDE + e]! += ec;
     }
   }
 

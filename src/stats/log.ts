@@ -8,6 +8,10 @@ export const KIND_TEXT = 0;
 export const KIND_MEDIA = 1;
 export const KIND_DELETED = 2;
 
+/** Packing unit for (id, count) occurrences; counts are capped at SPAM_REPEAT_MAX (30) < 32. */
+export const OCC_UNIT = 32;
+export const packOcc = (id: number, count: number) => id * OCC_UNIT + (count < OCC_UNIT ? count : OCC_UNIT - 1);
+
 export interface MessageLog {
   n: number;
   ts: Float64Array;
@@ -23,14 +27,15 @@ export interface MessageLog {
   words: Uint16Array;
   /** Bitmask over VIBE_IDS of keyword/emoji hits (vibes.json). */
   vibes: Uint8Array;
-  /** occStart[i]..occStart[i+1]: era-word occurrences (token id, count) of message i. Length n + 1. */
+  /**
+   * occStart[i]..occStart[i+1]: era-word occurrences of message i, each packed as
+   * id * OCC_UNIT + count (count <= SPAM_REPEAT_MAX after the cap). Length n + 1.
+   */
   occStart: Int32Array;
-  occTok: number[];
-  occCnt: number[];
-  /** emoStart[i]..emoStart[i+1]: emoji occurrences (emoji id, count) of message i. Length n + 1. */
+  occ: number[];
+  /** emoStart[i]..emoStart[i+1]: emoji occurrences of message i, packed like `occ`. Length n + 1. */
   emoStart: Int32Array;
-  emoId: number[];
-  emoCnt: number[];
+  emo: number[];
   /** Interned token strings by id (all tokens, including stopwords). */
   tokens: string[];
   /** Interned normalised emojis by id. */
@@ -50,11 +55,9 @@ export function createMessageLog(n: number): MessageLog {
     words: new Uint16Array(n),
     vibes: new Uint8Array(n),
     occStart: new Int32Array(n + 1),
-    occTok: [],
-    occCnt: [],
+    occ: [],
     emoStart: new Int32Array(n + 1),
-    emoId: [],
-    emoCnt: [],
+    emo: [],
     tokens: [],
     emojis: [],
   };

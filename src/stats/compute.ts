@@ -10,8 +10,8 @@ import type {
   WrappedStats,
 } from '../types';
 import { DayTracker } from './activity';
-import { MEMBER_ERA_MIN_ACTIVE_WEEKS, MEMBER_ERA_MIN_MESSAGES, computeEras, type EraContext } from './eras';
-import { KIND_DELETED, KIND_MEDIA, clampU16, createMessageLog, indicesBySender } from './log';
+import { MEMBER_ERA_MIN_ACTIVE_WEEKS, MEMBER_ERA_MIN_MESSAGES, computeEras, createEraContext } from './eras';
+import { KIND_DELETED, KIND_MEDIA, clampU16, createMessageLog, indicesBySender, packOcc } from './log';
 import { groupMoments, longestRuns, memberMoments } from './moments';
 import { bundledVibeLexicon, compileVibeLexicon } from './vibeLexicon';
 import {
@@ -338,8 +338,7 @@ export function computeStats(chat: ParsedChat, opts: ComputeOptions = {}): Wrapp
       if (f & FLAG_SWEAR) swears += n;
       if (f & FLAG_LAUGH) laughs += n;
       if (f & FLAG_ERA_WORD) {
-        log.occTok.push(id);
-        log.occCnt.push(n);
+        log.occ.push(packOcc(id, n));
       }
       vibes |= f >> VIBE_SHIFT;
     }
@@ -356,8 +355,7 @@ export function computeStats(chat: ParsedChat, opts: ComputeOptions = {}): Wrapp
       const info = emojiInfoOf(e);
       const mask = info % EMOJI_UNIT;
       vibes |= mask;
-      log.emoId.push((info - mask) / EMOJI_UNIT);
-      log.emoCnt.push(n);
+      log.emo.push(packOcc((info - mask) / EMOJI_UNIT, n));
     }
     log.words[i] = clampU16(words);
     log.swears[i] = clampU16(swears);
@@ -393,8 +391,8 @@ export function computeStats(chat: ParsedChat, opts: ComputeOptions = {}): Wrapp
     log.day[i] = day;
     log.hour[i] = hour;
     log.sender[i] = idx;
-    log.occStart[i] = log.occTok.length;
-    log.emoStart[i] = log.emoId.length;
+    log.occStart[i] = log.occ.length;
+    log.emoStart[i] = log.emo.length;
     groupDays.add(day, hour, cachedWeekday, cachedMonth);
     a.days.add(day, hour, cachedWeekday, cachedMonth);
 
@@ -459,8 +457,8 @@ export function computeStats(chat: ParsedChat, opts: ComputeOptions = {}): Wrapp
     }
   }
   closeRun();
-  log.occStart[messages.length] = log.occTok.length;
-  log.emoStart[messages.length] = log.emoId.length;
+  log.occStart[messages.length] = log.occ.length;
+  log.emoStart[messages.length] = log.emo.length;
 
   /* ---------------- finalise ---------------- */
 
@@ -551,6 +549,8 @@ export function computeStats(chat: ParsedChat, opts: ComputeOptions = {}): Wrapp
         questionRate: safeDiv(a.questionMsgs, tm),
         laughRate: safeDiv(laughs, tm),
       },
+      eras: [], // filled after the pass (kept in the literal so every MemberStats has one shape)
+      moments: [],
     };
   });
 
@@ -583,9 +583,11 @@ export function computeStats(chat: ParsedChat, opts: ComputeOptions = {}): Wrapp
   }
   const n = messages.length;
   const lastDay = n ? log.day[n - 1]! : 0;
-  const eraCtx: EraContext = { log, memberIds, memberNames, excludedTokens };
+  const eraCtx = createEraContext(log, memberIds, memberNames, excludedTokens);
   const momentCtx = { log, memberIds, memberNames };
-  group.eras = n ? computeEras(eraCtx, { indices: null, startDay: log.day[0]!, endDay: lastDay, group: true }) : [];
+  const everyMessage = new Int32Array(n);
+  for (let i = 0; i < n; i++) everyMessage[i] = i;
+  group.eras = n ? computeEras(eraCtx, { indices: everyMessage, startDay: log.day[0]!, endDay: lastDay, group: true }) : [];
   group.moments = groupMoments(momentCtx);
   const byMember = indicesBySender(log, accs.length);
   const runs = longestRuns(log, accs.length);
@@ -680,6 +682,8 @@ function buildGroup(
       tagger: pickAward(members, { value: (m) => m.mentions.made }),
     },
     topDuo: topDuo(accs, mentionTargets),
+    eras: [],
+    moments: [],
   };
 }
 
