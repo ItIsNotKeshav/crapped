@@ -35,7 +35,7 @@ await page.waitForTimeout(1200);
 await shot('landing');
 await page.getByRole('button', { name: /^group$/i }).click();
 await page.getByRole('button', { name: 'Make the Wrapped' }).waitFor();
-await page.getByRole('button', { name: 'MILD', exact: true }).click().catch(() => {});
+await page.getByRole('button', { name: /^mild$/i }).click().catch(() => {});
 await page.waitForTimeout(600);
 await shot('setup');
 await page.getByRole('button', { name: 'Make the Wrapped' }).click();
@@ -67,7 +67,12 @@ const download = await dl;
 if (download) await download.saveAs(join(outDir, 'export-group-last.png'));
 await page.keyboard.press('Escape');
 await page.waitForTimeout(1500);
-await page.getByRole('button', { name: /Jake Miller/ }).first().click();
+// second story in another skin: pick who you are, then play your own Wrapped
+await page.getByRole('button', { name: /orbit/i }).first().click().catch(() => {});
+await page.getByRole('button', { name: /^Jake Miller$/ }).first().click();
+await page.waitForTimeout(800);
+await shot('picker-me');
+await page.getByRole('button', { name: /^Your Wrapped:/ }).click();
 const memberCards = await story('member');
 await browser.close();
 

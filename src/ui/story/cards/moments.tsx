@@ -4,7 +4,7 @@
  * registry can drop a card when there is nothing to show (short chats, older saved files).
  */
 import type { Era, Moment, MomentKind } from '../../../types';
-import { firstName, fitFontSize, formatDate, formatPct, formatTime, plural, shortName, weekdayName } from '../../format';
+import { firstName, fitFontSize, formatDate, formatNumber, formatPct, formatTime, plural, shortName, weekdayName } from '../../format';
 import { isDm } from '../duo';
 import { Body, Chip, Display, Label, Rise, Shell, Slam, StreakDots } from '../kit';
 import { GROUP_MOMENT_PRIORITY, MEMBER_MOMENT_PRIORITY, eraNames, eraRange, momentCopy, pickMoments } from '../moments';
@@ -57,7 +57,7 @@ export function ErasCard({ ctx }: CardProps) {
           {whose} {ctx.stats.year}, in {eras.length} eras
         </Label>
       </Rise>
-      <div className="relative flex flex-col gap-3.5 pl-5">
+      <div className="relative mt-1 flex flex-col gap-5 pl-5">
         <div className="absolute top-2 bottom-2 left-[5px] w-px" style={{ background: 'var(--line)' }} />
         {eras.map((e, i) => {
           const name = names[i] ?? '';
@@ -72,7 +72,10 @@ export function ErasCard({ ctx }: CardProps) {
                 <div className="mono text-[10px] tracking-[0.14em] uppercase" style={{ color: 'var(--muted)' }}>
                   {eraRange(e)} · {formatPct(e.share)}
                 </div>
-                <Display size={fitFontSize(name, { max: 30, min: 18, width: 280, charWidth: 0.55 })} className={i === biggest ? 'accent' : ''}>
+                <Display
+                  size={fitFontSize(name, { max: eras.length <= 2 ? 42 : 32, min: 18, width: eras.length <= 2 ? 520 : 280, charWidth: 0.55 })}
+                  className={`mt-0.5 ${i === biggest ? 'accent' : ''}`}
+                >
                   {name}
                 </Display>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -111,12 +114,32 @@ const KICKER: Record<MomentKind, string> = {
 /** Moments that cover a span: the stamp shows the dates instead of a time. */
 const SPAN: ReadonlySet<MomentKind> = new Set(['longest-silence', 'longest-absence', 'streak']);
 
-function stamp(m: Moment): { big: string; small: string } {
+/** What the big number on a moment card counts. */
+const UNIT: Partial<Record<MomentKind, string>> = {
+  'peak-hour': 'messages',
+  'peak-day': 'messages',
+  'longest-silence': 'hours',
+  'full-house': 'people',
+  'night-summit': 'messages',
+  'my-peak-day': 'messages',
+  'longest-absence': 'days',
+  'longest-monologue': 'in a row',
+  streak: 'days',
+};
+
+/**
+ * The big stamp: the date, else the time, else the count, whichever the headline doesn't already
+ * say (so "11 Jan" never sits on top of "11 Jan: the day it all kicked off").
+ */
+function stamp(m: Moment, headline: string): { big: string; unit: string; small: string } {
   const day = formatDate(m.start, { year: false });
+  const time = formatTime(m.start);
   const weekday = weekdayName(new Date(m.start).getUTCDay());
-  if (m.kind === 'latest-night') return { big: formatTime(m.start), small: `${weekday}, ${day}` };
-  if (SPAN.has(m.kind)) return { big: day, small: `to ${formatDate(m.end, { year: false })}` };
-  return { big: day, small: `${weekday} · ${formatTime(m.start)}` };
+  const small = SPAN.has(m.kind) ? `${day} \u{2013} ${formatDate(m.end, { year: false })}` : `${weekday}, ${day} · ${time}`;
+  const count = UNIT[m.kind] ? formatNumber(m.value) : '';
+  const options = m.kind === 'latest-night' || m.kind === 'opener' ? [time, day] : [day, time, count];
+  const big = options.find((o) => o && !headline.includes(o)) ?? options[0]!;
+  return { big, unit: big === count ? (UNIT[m.kind] ?? '') : '', small };
 }
 
 export function MomentBody({ ctx, moment }: { ctx: StoryCtx; moment: Moment }) {
@@ -127,7 +150,7 @@ export function MomentBody({ ctx, moment }: { ctx: StoryCtx; moment: Moment }) {
     nameOf: lookup,
     memberName: ctx.member ? firstName(ctx.member.name) : undefined,
   });
-  const s = stamp(moment);
+  const s = stamp(moment, copy.headline);
   // group moments: who was there (the copy names at most three)
   const people = ctx.member ? [] : moment.memberIds.map(lookup).filter(Boolean);
   return (
@@ -136,9 +159,12 @@ export function MomentBody({ ctx, moment }: { ctx: StoryCtx; moment: Moment }) {
         <Label>{s.small}</Label>
       </Rise>
       <Slam at={1}>
-        <Display size={fitFontSize(s.big, { max: 96, min: 48, width: 300, charWidth: 0.6 })} className="accent">
-          {s.big}
-        </Display>
+        <div className="flex items-baseline gap-2">
+          <Display size={fitFontSize(s.big, { max: 96, min: 48, width: s.unit ? 190 : 300, charWidth: 0.6 })} className="accent">
+            {s.big}
+          </Display>
+          {s.unit ? <Display size={26}>{s.unit}</Display> : null}
+        </div>
       </Slam>
       <Rise at={3}>
         <Display size={fitFontSize(copy.headline, { max: 40, min: 24, width: 600, charWidth: 0.55 })}>{copy.headline}</Display>

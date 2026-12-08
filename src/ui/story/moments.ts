@@ -31,9 +31,9 @@ export function titleCase(word: string): string {
   return word.replace(/(^|[\s\-'/])(\p{L})/gu, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
 }
 
-/** Upper-cases the first letter of a sentence (after any leading punctuation or digits). */
+/** Upper-cases the first letter of a sentence (after leading quotes or punctuation, not after a number). */
 function capitalise(s: string): string {
-  return s.replace(/^([^\p{L}]*)(\p{Ll})/u, (_m, pre: string, ch: string) => pre + ch.toUpperCase());
+  return s.replace(/^([^\p{L}\p{N}]*)(\p{Ll})/u, (_m, pre: string, ch: string) => pre + ch.toUpperCase());
 }
 
 /** Replaces {key} placeholders; unknown keys become ''. Whitespace is tidied. */
